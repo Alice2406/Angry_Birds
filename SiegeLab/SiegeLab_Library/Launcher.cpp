@@ -1,26 +1,36 @@
 #include "Launcher.h"
+#include "cyclone/core.h"
 #include <cmath>
 
-namespace {
-
-    float clampFloat(float value, float minVal, float maxVal) {
-        if (value < minVal) {
-            return minVal;
-        }
-        if (value > maxVal) {
-            return maxVal;
-        }
-        return value;
-    }
-
-    float toRadians(float degrees) {
-        const float pi = 3.14159265358979323846f;
-        return degrees * (pi / 180.0f);
-    }
-
+float clampFloat(float value, float minVal, float maxVal)
+{
+    if (value < minVal) { return minVal; }
+    if (value > maxVal) { return maxVal; }
+    return value;
 }
 
-namespace siegelablib {
+float toRadians(float degrees)
+{
+    const float pi = 3.14159265358979323846f;
+    return degrees * (pi / 180.0f);
+}
+
+siegelablib::ShotSettings makeShotSettingsHelper(
+    float angleXDeg,
+    float angleYDeg,
+    float speed,
+    siegelablib::ShotKind kind)
+{
+    siegelablib::ShotSettings settings;
+    settings.angleXDeg = angleXDeg;
+    settings.angleYDeg = angleYDeg;
+    settings.speed = speed;
+    settings.kind = kind;
+    return settings;
+}
+
+namespace siegelablib
+{
 
     const float Launcher::MinAngleXDeg = -30.0f;
     const float Launcher::MaxAngleXDeg = 30.0f;
@@ -33,70 +43,49 @@ namespace siegelablib {
         : angleXDeg_(0.0f)
         , angleYDeg_(30.0f)
         , speed_(16.0f)
-        , kind_(ShotKind::Standard) {
+        , kind_(ShotKind::Standard)
+    {
     }
 
-    void Launcher::setAim(float angleXDeg, float angleYDeg, float speed) {
+    void Launcher::setAim(float angleXDeg, float angleYDeg, float speed)
+    {
         angleXDeg_ = clampFloat(angleXDeg, MinAngleXDeg, MaxAngleXDeg);
         angleYDeg_ = clampFloat(angleYDeg, MinAngleYDeg, MaxAngleYDeg);
         speed_ = clampFloat(speed, MinSpeed, MaxSpeed);
     }
 
-    void Launcher::chooseKindFromKey(int key) {
-        if (key == 2) {
-            kind_ = ShotKind::Heavy;
-        }
-        else if (key == 1) {
-            kind_ = ShotKind::Standard;
-        }
+    void Launcher::chooseKindFromKey(int key)
+    {
+        if (key == 2) { kind_ = ShotKind::Heavy; }
+        else if (key == 1) { kind_ = ShotKind::Standard; }
     }
 
-    float Launcher::getAngleXDeg() const {
-        return angleXDeg_;
-    }
+    float Launcher::getAngleXDeg() const { return angleXDeg_; }
+    float Launcher::getAngleYDeg() const { return angleYDeg_; }
+    float Launcher::getSpeed() const { return speed_; }
+    ShotKind Launcher::getKind() const { return kind_; }
 
-    float Launcher::getAngleYDeg() const {
-        return angleYDeg_;
-    }
-
-    float Launcher::getSpeed() const {
-        return speed_;
-    }
-
-    ShotKind Launcher::getKind() const {
-        return kind_;
-    }
-
-    AimVec3 Launcher::getDirection() const {
+    AimVec3 Launcher::getDirection() const
+    {
         const float radX = toRadians(angleXDeg_);
         const float radY = toRadians(angleYDeg_);
-
         const float cosY = std::cos(radY);
-        AimVec3 dir;
-        dir.x = cosY * std::cos(radX);
-        dir.y = std::sin(radY);
-        dir.z = cosY * std::sin(radX);
 
-        const float length = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-        if (length > 0.0f) {
-            dir.x /= length;
-            dir.y /= length;
-            dir.z /= length;
-        }
+        cyclone::Vector3 vec(
+            cosY * std::cos(radX),
+            std::sin(radY),
+            cosY * std::sin(radX));
+        vec.normalise();
+
+        AimVec3 dir;
+        dir.x = vec.x;
+        dir.y = vec.y;
+        dir.z = vec.z;
         return dir;
     }
 
-    ShotSettings makeShotSettingsHelper(float angleXDeg, float angleYDeg, float speed, ShotKind kind) {
-        ShotSettings settings;
-        settings.angleXDeg = angleXDeg;
-        settings.angleYDeg = angleYDeg;
-        settings.speed = speed;
-        settings.kind = kind;
-        return settings;
-    }
-
-    ShotSettings Launcher::makeShotSettings() const {
+    ShotSettings Launcher::makeShotSettings() const
+    {
         return makeShotSettingsHelper(angleXDeg_, angleYDeg_, speed_, kind_);
     }
-
 }

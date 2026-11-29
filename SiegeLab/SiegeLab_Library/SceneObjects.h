@@ -7,7 +7,7 @@
 
 namespace siegelablib
 {
-    class SceneObjects 
+    class SceneObjects
     {
     public:
         static const int MaxEntities = 64;
@@ -18,13 +18,17 @@ namespace siegelablib
         EntityId createEntity(GameEntity* entity);
 
         template <typename T>
-        EntityId createEntity() 
+        EntityId createEntity()
         {
-            static_assert(std::is_base_of<GameEntity, T>::value, "T doit heriter de GameEntity");
+            static_assert(
+                std::is_base_of<GameEntity, T>::value,
+                "T doit heriter de GameEntity");
             return createEntity(new T());
         }
 
         GameEntity* get(EntityId id);
+        const GameEntity* get(EntityId id) const;
+        int getGenerationAt(int slot) const;
         void markForRemoval(EntityId id);
         void flushRemovals();
         void clear();
@@ -37,7 +41,6 @@ namespace siegelablib
         int generations_[MaxEntities];
         bool toRemove_[MaxEntities];
     };
-
 }
 
 #endif

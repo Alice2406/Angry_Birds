@@ -1,10 +1,11 @@
-#pragma once
-
+#ifndef SIEGELAB_LIBRARY_LAUNCHER_H_
+#define SIEGELAB_LIBRARY_LAUNCHER_H_
 #include "ShotSettings.h"
 
-namespace siegelablib {
-
-    class Launcher {
+namespace siegelablib 
+{
+    class Launcher 
+    {
     public:
         static const float MinAngleXDeg;
         static const float MaxAngleXDeg;
@@ -34,3 +35,4 @@ namespace siegelablib {
     };
 
 }
+#endif

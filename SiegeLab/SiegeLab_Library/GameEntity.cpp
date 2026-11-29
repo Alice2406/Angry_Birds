@@ -27,4 +27,9 @@ namespace siegelablib {
     {
         return body;
     }
+
+    float GameEntity::getRadius() const
+    {
+        return 0.28f;
+    }
 }
