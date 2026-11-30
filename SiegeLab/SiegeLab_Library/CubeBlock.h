@@ -1,11 +1,11 @@
 ﻿#pragma once
 #include "Block.h"
 
-namespace siegelablib{
-class CubeBlock :public siegelablib::Block
+namespace siegelablib
 {
-public:
-  void configurePhysics();
-  
-};
+  class CubeBlock : public Block
+  {
+  public:
+    CubeBlock(const cyclone::Vector3& position);
+  };
 }

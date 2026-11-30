@@ -3,12 +3,9 @@
 
 namespace siegelablib
 {
-  
-
-class PillarBlock : public siegelablib::Block
-{
-public:
-  PillarBlock();
-  void configurePhysics();
-};
+  class PillarBlock : public Block
+  {
+  public:
+    PillarBlock(const cyclone::Vector3& position = cyclone::Vector3(0.0f, 1.5f, 0.0f));
+  };
 }
