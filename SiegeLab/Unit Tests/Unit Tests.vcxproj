@@ -117,6 +117,7 @@
     <ClCompile Include="test.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="trajectory_predictor_test.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SiegeLab_Library\SiegeLab_Library.vcxproj">
