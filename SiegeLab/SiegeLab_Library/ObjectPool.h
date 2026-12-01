@@ -4,6 +4,7 @@
 #include "EntityId.h"
 #include <array>
 #include <optional>
+#include <vector>
 
 namespace siegelablib
 {
@@ -11,17 +12,27 @@ namespace siegelablib
     class ObjectPool
     {
     public:
+        ObjectPool()
+            : activeCount_(0)
+        {
+            freeSlots_.reserve(Capacity);
+            for (int i = Capacity - 1; i >= 0; --i)
+            {
+                freeSlots_.push_back(i);
+            }
+        }
+
         EntityId create(const T& item)
         {
-            for (int i = 0; i < Capacity; ++i)
+            if (freeSlots_.empty())
             {
-                if (!slots_[i].value.has_value())
-                {
-                    slots_[i].value = item;
-                    return EntityId{ i, slots_[i].generation };
-                }
+                return EntityId{ -1, 0 };
             }
-            return EntityId{ -1, 0 };
+            const int slotIndex = freeSlots_.back();
+            freeSlots_.pop_back();
+            slots_[slotIndex].value = item;
+            ++activeCount_;
+            return EntityId{ slotIndex, slots_[slotIndex].generation };
         }
 
         T* get(EntityId id)
@@ -35,20 +46,27 @@ namespace siegelablib
             if (!isValid(id)) { return false; }
             slots_[id.slot].value.reset();
             ++slots_[id.slot].generation;
+            freeSlots_.push_back(id.slot);
+            --activeCount_;
             return true;
         }
 
         void clear()
         {
-            for (int i = 0; i < Capacity; ++i)
+            freeSlots_.clear();
+            for (int i = Capacity - 1; i >= 0; --i)
             {
                 if (slots_[i].value.has_value())
                 {
                     slots_[i].value.reset();
                     ++slots_[i].generation;
                 }
+                freeSlots_.push_back(i);
             }
+            activeCount_ = 0;
         }
+
+        int getActiveCount() const { return activeCount_; }
 
         template <typename Func>
         void forEach(Func func)
@@ -78,6 +96,8 @@ namespace siegelablib
         }
 
         std::array<Slot, Capacity> slots_;
+        std::vector<int> freeSlots_;
+        int activeCount_;
     };
 }
 

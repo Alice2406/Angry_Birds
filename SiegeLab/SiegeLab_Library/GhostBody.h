@@ -5,10 +5,9 @@
 #include "cyclone/body.h"
 #include "cyclone/collide_fine.h"
 
-namespace siegelablib 
+namespace siegelablib
 {
-
-    class GhostBody 
+    class GhostBody
     {
     public:
         GhostBody();
@@ -28,7 +27,6 @@ namespace siegelablib
         cyclone::CollisionSphere sphere_;
         float radius_;
     };
-
 }
 
 #endif

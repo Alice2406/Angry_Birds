@@ -54,10 +54,10 @@
     <ClInclude Include="HeavyProjectile.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
-    <ClInclude Include="GhostBody.h">
+    <ClInclude Include="TrajectoryPredictor.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
-    <ClInclude Include="TrajectoryPredictor.h">
+    <ClInclude Include="GhostBody.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
   </ItemGroup>
@@ -89,10 +89,10 @@
     <ClCompile Include="HeavyProjectile.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
-    <ClCompile Include="GhostBody.cpp">
+    <ClCompile Include="TrajectoryPredictor.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
-    <ClCompile Include="TrajectoryPredictor.cpp">
+    <ClCompile Include="GhostBody.cpp">
       <Filter>Fichiers sources</Filter>
     </ClCompile>
   </ItemGroup>

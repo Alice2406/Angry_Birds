@@ -10,7 +10,7 @@ namespace siegelablib {
 
     void StandardProjectile::configurePhysics() 
     {
-        setupBodyAndSphere(1.0f, 0.28f);
+		setupBodyAndSphere(1.0f, 0.28f); //fonction virtuelle de projectile
     }
 	void StandardProjectile::draw() {}
 

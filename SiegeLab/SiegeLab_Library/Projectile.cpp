@@ -70,7 +70,7 @@ namespace siegelablib
 
     void Projectile::update(float dt)
     {
-        body.integrate(dt);
+		GameEntity::update(dt);
         sphere.calculateInternals();
     }
 

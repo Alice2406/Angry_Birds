@@ -2,45 +2,41 @@
 #include "cyclone/core.h"
 #include <cmath>
 
-float clampFloat(float value, float minVal, float maxVal)
+namespace
 {
-    if (value < minVal) { return minVal; }
-    if (value > maxVal) { return maxVal; }
-    return value;
-}
+    float clampFloat(float value, float minVal, float maxVal)
+    {
+        if (value < minVal) { return minVal; }
+        if (value > maxVal) { return maxVal; }
+        return value;
+    }
 
-float toRadians(float degrees)
-{
-    const float pi = 3.14159265358979323846f;
-    return degrees * (pi / 180.0f);
-}
+    float toRadians(float degrees)
+    {
+        const float pi = 3.14159265358979323846f;
+        return degrees * (pi / 180.0f);
+    }
 
-siegelablib::ShotSettings makeShotSettingsHelper(
-    float angleXDeg,
-    float angleYDeg,
-    float speed,
-    siegelablib::ShotKind kind)
-{
-    siegelablib::ShotSettings settings;
-    settings.angleXDeg = angleXDeg;
-    settings.angleYDeg = angleYDeg;
-    settings.speed = speed;
-    settings.kind = kind;
-    return settings;
+    siegelablib::ShotSettings makeShotSettingsHelper(
+        float angleXDeg,
+        float angleYDeg,
+        float speed,
+        siegelablib::ShotKind kind)
+    {
+        siegelablib::ShotSettings settings;
+        settings.angleXDeg = angleXDeg;
+        settings.angleYDeg = angleYDeg;
+        settings.speed = speed;
+        settings.kind = kind;
+        return settings;
+    }
 }
 
 namespace siegelablib
 {
-
-    const float Launcher::MinAngleXDeg = -30.0f;
-    const float Launcher::MaxAngleXDeg = 30.0f;
-    const float Launcher::MinAngleYDeg = 5.0f;
-    const float Launcher::MaxAngleYDeg = 55.0f;
-    const float Launcher::MinSpeed = 8.0f;
-    const float Launcher::MaxSpeed = 22.0f;
-
     Launcher::Launcher()
-        : angleXDeg_(0.0f)
+        : limits_()
+        , angleXDeg_(0.0f)
         , angleYDeg_(30.0f)
         , speed_(16.0f)
         , kind_(ShotKind::Standard)
@@ -49,9 +45,11 @@ namespace siegelablib
 
     void Launcher::setAim(float angleXDeg, float angleYDeg, float speed)
     {
-        angleXDeg_ = clampFloat(angleXDeg, MinAngleXDeg, MaxAngleXDeg);
-        angleYDeg_ = clampFloat(angleYDeg, MinAngleYDeg, MaxAngleYDeg);
-        speed_ = clampFloat(speed, MinSpeed, MaxSpeed);
+        angleXDeg_ = clampFloat(
+            angleXDeg, limits_.minAngleXDeg, limits_.maxAngleXDeg);
+        angleYDeg_ = clampFloat(
+            angleYDeg, limits_.minAngleYDeg, limits_.maxAngleYDeg);
+        speed_ = clampFloat(speed, limits_.minSpeed, limits_.maxSpeed);
     }
 
     void Launcher::chooseKindFromKey(int key)
@@ -64,6 +62,7 @@ namespace siegelablib
     float Launcher::getAngleYDeg() const { return angleYDeg_; }
     float Launcher::getSpeed() const { return speed_; }
     ShotKind Launcher::getKind() const { return kind_; }
+    const LauncherLimits& Launcher::getLimits() const { return limits_; }
 
     AimVec3 Launcher::getDirection() const
     {
