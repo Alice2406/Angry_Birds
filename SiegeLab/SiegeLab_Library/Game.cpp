@@ -6,8 +6,10 @@
 #include "Launcher.h"
 #include "raylib.h"
 
+#include "Block.h"
 #include "CubeBlock.h"
 #include "PillarBlock.h"
+#include "SceneObjects.h"
 
 void Game::Run()
 {
@@ -27,8 +29,20 @@ void Game::Run()
     camera.up = { 0.0f, 1.0f, 0.0f };
     camera.fovy = 45.0f;
     camera.projection = CAMERA_PERSPECTIVE;
-    siegelablib::CubeBlock cube= {{0.0, 3.5, 0.0}};
-    siegelablib::PillarBlock pillar = {{0.0, 1.5, 0.0}};
+    siegelablib::SceneObjects scene;
+    siegelablib::EntityId cube_id = scene.createEntity(
+        new siegelablib::CubeBlock(cyclone::Vector3(0.0, 3.5, 0.0)));
+    siegelablib::EntityId pillar_id = scene.createEntity(
+        new siegelablib::PillarBlock(cyclone::Vector3(0.0, 1.5, 0.0)));
+    siegelablib::Block* cube = static_cast<siegelablib::Block*>(
+        scene.get(cube_id));
+    siegelablib::Block* pillar = static_cast<siegelablib::Block*>(
+        scene.get(pillar_id));
+    if (cube == nullptr || pillar == nullptr)
+    {
+        CloseWindow();
+        return;
+    }
     cyclone::CollisionPlane ground;
     ground.direction = cyclone::Vector3(0, 1, 0);
     ground.offset = 0;
@@ -74,12 +88,12 @@ void Game::Run()
         while (accumulator >= FIXED_DT)
         {
             
-            pillar.prepareForStep();
-            cube.prepareForStep();
+            pillar->prepareForStep();
+            cube->prepareForStep();
 
             
-            pillar.update(FIXED_DT);
-            cube.update(FIXED_DT);
+            pillar->update(FIXED_DT);
+            cube->update(FIXED_DT);
 
            
             cData.reset(MAX_CONTACTS);
@@ -87,12 +101,15 @@ void Game::Run()
             cData.restitution = 0.0;     
             cData.tolerance   = 0.01;
 
-            pillar.prepareForStep();
-            cube.prepareForStep();
+            pillar->prepareForStep();
+            cube->prepareForStep();
 
-            cyclone::CollisionDetector::boxAndHalfSpace(pillar.getCollider(), ground, &cData);
-            cyclone::CollisionDetector::boxAndHalfSpace(cube.getCollider(),   ground, &cData);
-            cyclone::CollisionDetector::boxAndBox(cube.getCollider(), pillar.getCollider(), &cData);
+            cyclone::CollisionDetector::boxAndHalfSpace(
+                pillar->getCollider(), ground, &cData);
+            cyclone::CollisionDetector::boxAndHalfSpace(
+                cube->getCollider(), ground, &cData);
+            cyclone::CollisionDetector::boxAndBox(
+                cube->getCollider(), pillar->getCollider(), &cData);
 
           
             resolver.resolveContacts(cData.contactArray, cData.contactCount, FIXED_DT);
@@ -104,8 +121,8 @@ void Game::Run()
         ClearBackground(RAYWHITE);
 
         BeginMode3D(camera);
-        cube.draw();
-        pillar.draw();
+        cube->draw();
+        pillar->draw();
         DrawGrid(10, 1.0f);
         DrawSphere(start, 0.25f, RED);
         DrawLine3D(start, end, BLUE);
