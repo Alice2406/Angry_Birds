@@ -154,7 +154,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Block.h" />
+    <ClInclude Include="CageBlock.h" />
     <ClInclude Include="CubeBlock.h" />
+    <ClInclude Include="DamageSystem.h" />
     <ClInclude Include="EntityId.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="Game.h" />
@@ -175,7 +177,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Block.cpp" />
+    <ClCompile Include="CageBlock.cpp" />
     <ClCompile Include="CubeBlock.cpp" />
+    <ClCompile Include="DamageSystem.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameEntity.cpp" />
     <ClCompile Include="GhostBody.cpp" />
