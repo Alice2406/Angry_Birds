@@ -14,7 +14,7 @@ namespace siegelablib
     void update(cyclone::real duration);
     void prepareForStep();
     cyclone::CollisionBox& getCollider() { return collision_box; }
-    cyclone::RigidBody& getBody() { return rigid_body; }   
+    cyclone::RigidBody& getBody() { return body; }   
     
     
   private:
