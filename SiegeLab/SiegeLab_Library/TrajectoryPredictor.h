@@ -1,41 +1,44 @@
-#ifndef SIEGELAB_LIBRARY_TRAJECTORYPREDICTOR_H_
-#define SIEGELAB_LIBRARY_TRAJECTORYPREDICTOR_H_
+#ifndef SIEGELAB_LIBRARY_TRAJECTORY_PREDICTOR_H_
+#define SIEGELAB_LIBRARY_TRAJECTORY_PREDICTOR_H_
+
 #include "GhostBody.h"
 #include "SceneObjects.h"
 #include "ShotSettings.h"
 
-namespace siegelablib 
+namespace siegelablib
 {
-    class Launcher;
 
-    struct PredictionPath 
-    {
-        static const int MaxPoints = 240;
+  class Launcher;
 
-        AimVec3 points[MaxPoints];
-        int pointCount = 0;
-        bool hitContact = false;
-        bool reachedStepLimit = false;
-    };
+  struct PredictionPath
+  {
+    static const int kMaxPoints = 240;
 
-    class TrajectoryPredictor 
-    {
-    public:
-        static const int DefaultMaxSteps = 180;
+    AimVec3 points[kMaxPoints];
+    int point_count = 0;
+    bool hit_contact = false;
+    bool reached_step_limit = false;
+  };
 
-        PredictionPath predictUntilFirstContact(
-            const ShotSettings& settings,
-            const AimVec3& startPos,
-            const AimVec3& direction,
-            const SceneObjects& scene,
-            int maxSteps = DefaultMaxSteps) const;
+  class TrajectoryPredictor
+  {
+  public:
+    static const int kDefaultMaxSteps = 180;
 
-        PredictionPath predictUntilFirstContact(
-            const Launcher& launcher,
-            const AimVec3& startPos,
-            const SceneObjects& scene,
-            int maxSteps = DefaultMaxSteps) const;
-    };
+    PredictionPath PredictUntilFirstContact(
+      const ShotSettings& _settings,
+      const AimVec3& _start_pos,
+      const AimVec3& _direction,
+      const SceneObjects& _scene,
+      int _max_steps = kDefaultMaxSteps) const;
+
+    PredictionPath PredictUntilFirstContact(
+      const Launcher& _launcher,
+      const AimVec3& _start_pos,
+      const SceneObjects& _scene,
+      int _max_steps = kDefaultMaxSteps) const;
+  };
 
 }
+
 #endif

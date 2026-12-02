@@ -1,80 +1,90 @@
 #include "Projectile.h"
-#include "cyclone/core.h"
 
-siegelablib::AimVec3 normalizeWithCore(const siegelablib::AimVec3& d)
+#include <cyclone/core.h>
+
+namespace
 {
-    cyclone::Vector3 vec(d.x, d.y, d.z);
+
+  siegelablib::AimVec3 NormalizeWithCore(const siegelablib::AimVec3& _dir)
+  {
+    cyclone::Vector3 vec(_dir.x, _dir.y, _dir.z);
     vec.normalise();
 
     siegelablib::AimVec3 out;
-    out.x = vec.x;
-    out.y = vec.y;
-    out.z = vec.z;
+    out.x = static_cast<float>(vec.x);
+    out.y = static_cast<float>(vec.y);
+    out.z = static_cast<float>(vec.z);
     return out;
-}
+  }
 
+}
 
 namespace siegelablib
 {
 
-    Projectile::Projectile()
-        : radius(0.28f)
-    {
-        sphere.body = &body;
-        sphere.radius = radius;
-        sphere.calculateInternals();
-    }
+  Projectile::Projectile() : m_radius(0.28f)
+  {
+    m_sphere.body = &m_body;
+    m_sphere.radius = m_radius;
+    m_sphere.calculateInternals();
+  }
 
-    Projectile::~Projectile()
-    {
-    }
+  void Projectile::SetupBodyAndSphere(float _mass, float _radius_projectile)
+  {
+    m_radius = _radius_projectile;
+    m_body.setMass(_mass);
+    m_body.setDamping(0.99f, 0.8f);
+    m_body.setAcceleration(cyclone::Vector3::GRAVITY);
 
-    void Projectile::setupBodyAndSphere(float mass, float radiusprojectile)
-    {
-        radius = radiusprojectile;
-        body.setMass(mass);
-        body.setDamping(0.99f, 0.8f);
-        body.setAcceleration(cyclone::Vector3::GRAVITY);
+    const float inertia_diag = (2.0f / 5.0f) * _mass * m_radius * m_radius;
+    cyclone::Matrix3 inertia;
+    inertia.setDiagonal(inertia_diag, inertia_diag, inertia_diag);
+    m_body.setInertiaTensor(inertia);
+    m_body.setAwake(true);
+    m_body.setCanSleep(true);
+    m_body.calculateDerivedData();
 
-        const float inertiaDiag = (2.0f / 5.0f) * mass * radius * radius;
-        cyclone::Matrix3 inertia;
-        inertia.setDiagonal(inertiaDiag, inertiaDiag, inertiaDiag);
-        body.setInertiaTensor(inertia);
-        body.setAwake(true);
-        body.setCanSleep(true);
-        body.calculateDerivedData();
+    m_sphere.body = &m_body;
+    m_sphere.radius = m_radius;
+    m_sphere.calculateInternals();
+  }
 
-        sphere.body = &body;
-        sphere.radius = radius;
-        sphere.calculateInternals();
-    }
+  void Projectile::Fire(const AimVec3& _start_pos, const AimVec3& _direction,
+    float _speed)
+  {
+    const AimVec3 dir = NormalizeWithCore(_direction);
+    m_body.setPosition(_start_pos.x, _start_pos.y, _start_pos.z);
+    m_body.setVelocity(dir.x * _speed, dir.y * _speed, dir.z * _speed);
+    m_body.setRotation(0.0f, 0.0f, 0.0f);
+    m_body.setAcceleration(cyclone::Vector3::GRAVITY);
+    m_body.clearAccumulators();
+    m_body.setAwake(true);
+    m_body.calculateDerivedData();
 
-    void Projectile::fire(
-        const AimVec3& startPos,
-        const AimVec3& direction,
-        float speed)
-    {
-        const AimVec3 dir = normalizeWithCore(direction);
-        body.setPosition(startPos.x, startPos.y, startPos.z);
-        body.setVelocity(dir.x * speed, dir.y * speed, dir.z * speed);
-        body.setRotation(0.0f, 0.0f, 0.0f);
-        body.setAcceleration(cyclone::Vector3::GRAVITY);
-        body.clearAccumulators();
-        body.setAwake(true);
-        body.calculateDerivedData();
+    m_sphere.body = &m_body;
+    m_sphere.radius = m_radius;
+    m_sphere.calculateInternals();
+  }
 
-        sphere.body = &body;
-        sphere.radius = radius;
-        sphere.calculateInternals();
-    }
+  void Projectile::Update(float _dt)
+  {
+    GameEntity::Update(_dt);
+    m_sphere.calculateInternals();
+  }
 
-    void Projectile::update(float dt)
-    {
-		GameEntity::update(dt);
-        sphere.calculateInternals();
-    }
+  cyclone::CollisionSphere& Projectile::GetSphere()
+  {
+    return m_sphere;
+  }
 
-    cyclone::CollisionSphere& Projectile::getSphere() { return sphere; }
-    const cyclone::CollisionSphere& Projectile::getSphere() const { return sphere; }
-    float Projectile::getRadius() const { return radius; }
+  const cyclone::CollisionSphere& Projectile::GetSphere() const
+  {
+    return m_sphere;
+  }
+
+  float Projectile::GetRadius() const
+  {
+    return m_radius;
+  }
+
 }

@@ -1,59 +1,57 @@
-#ifndef SIEGELAB_LIBRARY_INPUTCONTROLLER_H_
-#define SIEGELAB_LIBRARY_INPUTCONTROLLER_H_
+#ifndef SIEGELAB_LIBRARY_INPUT_CONTROLLER_H_
+#define SIEGELAB_LIBRARY_INPUT_CONTROLLER_H_
 
 namespace siegelablib
 {
-    class Launcher;
 
-    enum class E_Keys
-    {
-        Key1 = 0,
-        Key2,
-        Left,
-        Right,
-        Up,
-        Down,
-        W,
-        S,
-        Space,
-        Count
-    };
+  class Launcher;
 
-    struct InputSnapshot
-    {
-        bool key[static_cast<int>(E_Keys::Count)] = { false };
-    };
+  enum class KeyCode
+  {
+    kKey1 = 0,
+    kKey2,
+    kLeft,
+    kRight,
+    kUp,
+    kDown,
+    kW,
+    kS,
+    kSpace,
+    kCount
+  };
 
-    struct AimInputDelta
-    {
-        float deltaAngleX = 0.0f;
-        float deltaAngleY = 0.0f;
-        float deltaSpeed = 0.0f;
-    };
+  struct InputSnapshot
+  {
+    bool key[static_cast<int>(KeyCode::kCount)] = { false };
+  };
 
-    class InputController
-    {
-    public:
-        InputController();
+  struct AimInputDelta
+  {
+    float delta_angle_x = 0.0f;
+    float delta_angle_y = 0.0f;
+    float delta_speed = 0.0f;
+  };
 
-        void capture();
-        const InputSnapshot& getSnapshot() const;
+  class InputController
+  {
+  public:
+    InputController();
 
-        AimInputDelta computeAimDelta(float dt) const;
-        void applyAimStep(
-            float dt,
-            float& angleX,
-            float& angleY,
-            float& speed,
-            Launcher& launcher) const;
+    void Capture();
+    const InputSnapshot& GetSnapshot() const;
 
-        void onKeyPressed(int key, Launcher& launcher);
-        void onAimInput(
-            float angleXDeg, float angleYDeg, float speed, Launcher& launcher);
+    AimInputDelta ComputeAimDelta(float _dt) const;
+    void ApplyAimStep(float _dt, float& _angle_x, float& _angle_y, float& _speed,
+      Launcher& _launcher) const;
 
-    private:
-        InputSnapshot snapshot_;
-    };
+    void OnKeyPressed(int _key, Launcher& _launcher);
+    void OnAimInput(float _angle_x_deg, float _angle_y_deg, float _speed,
+      Launcher& _launcher);
+
+  private:
+    InputSnapshot m_snapshot;
+  };
+
 }
 
 #endif

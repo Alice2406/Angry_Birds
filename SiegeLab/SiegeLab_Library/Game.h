@@ -3,11 +3,13 @@
 
 namespace siegelablib
 {
-    class Game
-    {
-    public:
-        void Run();
-    };
+
+  class Game
+  {
+  public:
+    void Run();
+  };
+
 }
 
 #endif

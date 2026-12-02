@@ -1,0 +1,5 @@
+/* Visual Studio Settings File */
+{
+  "languages.defaults.tabs.tabSize": 2,
+  "languages.cpp.tabs.character": "space"
+}

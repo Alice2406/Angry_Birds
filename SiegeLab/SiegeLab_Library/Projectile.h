@@ -1,31 +1,36 @@
 #ifndef SIEGELAB_LIBRARY_PROJECTILE_H_
 #define SIEGELAB_LIBRARY_PROJECTILE_H_
+
+#include <cyclone/collide_fine.h>
+
 #include "GameEntity.h"
 #include "ShotSettings.h"
-#include "cyclone/collide_fine.h"
 
 namespace siegelablib
 {
-    class Projectile : public GameEntity
-    {
-    public:
-        Projectile();
-        virtual ~Projectile();
 
-        void fire(const AimVec3& startPos, const AimVec3& direction, float speed);
-        void update(float dt) override;
-        void draw() = 0;
+  class Projectile : public GameEntity
+  {
+  public:
+    Projectile();
+    ~Projectile() override = default;
 
-        cyclone::CollisionSphere& getSphere();
-        const cyclone::CollisionSphere& getSphere() const;
-        float getRadius() const;
+    void Fire(const AimVec3& _start_pos, const AimVec3& _direction, float _speed);
+    void Update(float _dt) override;
+    void Draw() override = 0;
 
-    protected:
-        void setupBodyAndSphere(float mass, float radius);
-        virtual void configurePhysics() = 0;
+    cyclone::CollisionSphere& GetSphere();
+    const cyclone::CollisionSphere& GetSphere() const;
+    float GetRadius() const override;
 
-        cyclone::CollisionSphere sphere;
-        float radius;
-    };
+  protected:
+    void SetupBodyAndSphere(float _mass, float _radius);
+    virtual void ConfigurePhysics() = 0;
+
+    cyclone::CollisionSphere m_sphere;
+    float m_radius = 0.28f;
+  };
+
 }
+
 #endif

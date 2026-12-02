@@ -70,6 +70,11 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <EnableClangTidyCodeAnalysis>true</EnableClangTidyCodeAnalysis>
+    <EnableMicrosoftCodeAnalysis>true</EnableMicrosoftCodeAnalysis>
+    <RunCodeAnalysis>false</RunCodeAnalysis>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -153,6 +158,8 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="AudioFeedback.h" />
+    <ClInclude Include="AudioTypes.h" />
     <ClInclude Include="Block.h" />
     <ClInclude Include="CageBlock.h" />
     <ClInclude Include="CubeBlock.h" />
@@ -176,11 +183,13 @@
     <ClInclude Include="PillarBlock.h" />
     <ClInclude Include="SceneObjects.h" />
     <ClInclude Include="ShotSettings.h" />
+    <ClInclude Include="SoundBank.h" />
     <ClInclude Include="StandardProjectile.h" />
     <ClInclude Include="StartState.h" />
     <ClInclude Include="TrajectoryPredictor.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AudioFeedback.cpp" />
     <ClCompile Include="Block.cpp" />
     <ClCompile Include="CageBlock.cpp" />
     <ClCompile Include="CubeBlock.cpp" />
@@ -204,6 +213,7 @@
     <ClCompile Include="PlayingState.cpp" />
     <ClCompile Include="Projectile.cpp" />
     <ClCompile Include="SceneObjects.cpp" />
+    <ClCompile Include="SoundBank.cpp" />
     <ClCompile Include="StandardProjectile.cpp" />
     <ClCompile Include="StartState.cpp" />
     <ClCompile Include="TrajectoryPredictor.cpp" />

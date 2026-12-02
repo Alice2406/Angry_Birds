@@ -1,95 +1,98 @@
 #include "InputController.h"
+
+#include <raylib.h>
+
 #include "Launcher.h"
-#include "raylib.h"
 
 namespace
 {
-    const int kRaylibKeys[static_cast<int>(siegelablib::E_Keys::Count)] = {
-        KEY_ONE,
-        KEY_TWO,
-        KEY_LEFT,
-        KEY_RIGHT,
-        KEY_UP,
-        KEY_DOWN,
-        KEY_W,
-        KEY_S,
-        KEY_SPACE
-    };
 
-    int axisSign(bool negativeDown, bool positiveDown)
+  const int kRaylibKeys[static_cast<int>(siegelablib::KeyCode::kCount)] = {
+      KEY_ONE,
+      KEY_TWO,
+      KEY_LEFT,
+      KEY_RIGHT,
+      KEY_UP,
+      KEY_DOWN,
+      KEY_W,
+      KEY_S,
+      KEY_SPACE };
+
+  int AxisSign(bool _negative_down, bool _positive_down)
+  {
+    int sign = 0;
+    if (_negative_down)
     {
-        int sign = 0;
-        if (negativeDown) { --sign; }
-        if (positiveDown) { ++sign; }
-        return sign;
+      --sign;
     }
-}
+    if (_positive_down)
+    {
+      ++sign;
+    }
+    return sign;
+  }
+
+}  // namespace
 
 namespace siegelablib
 {
-    InputController::InputController()
-        : snapshot_()
-    {
-    }
 
-    void InputController::capture()
-    {
-        const int count = static_cast<int>(E_Keys::Count);
-        for (int i = 0; i < count; ++i)
-        {
-            snapshot_.key[i] = IsKeyDown(kRaylibKeys[i]);
-        }
-    }
+  InputController::InputController() : m_snapshot()
+  {
+  }
 
-    const InputSnapshot& InputController::getSnapshot() const
+  void InputController::Capture()
+  {
+    const int count = static_cast<int>(KeyCode::kCount);
+    for (int i = 0; i < count; ++i)
     {
-        return snapshot_;
+      m_snapshot.key[i] = IsKeyDown(kRaylibKeys[i]);
     }
+  }
 
-    AimInputDelta InputController::computeAimDelta(float dt) const
-    {
-        const int xSign = axisSign(
-            snapshot_.key[static_cast<int>(E_Keys::Left)],
-            snapshot_.key[static_cast<int>(E_Keys::Right)]);
-        const int ySign = axisSign(
-            snapshot_.key[static_cast<int>(E_Keys::Down)],
-            snapshot_.key[static_cast<int>(E_Keys::Up)]);
-        const int sSign = axisSign(
-            snapshot_.key[static_cast<int>(E_Keys::S)],
-            snapshot_.key[static_cast<int>(E_Keys::W)]);
+  const InputSnapshot& InputController::GetSnapshot() const
+  {
+    return m_snapshot;
+  }
 
-        AimInputDelta out;
-        out.deltaAngleX = static_cast<float>(xSign) * 30.0f * dt;
-        out.deltaAngleY = static_cast<float>(ySign) * 30.0f * dt;
-        out.deltaSpeed = static_cast<float>(sSign) * 10.0f * dt;
-        return out;
-    }
+  AimInputDelta InputController::ComputeAimDelta(float _dt) const
+  {
+    const int x_sign = AxisSign(m_snapshot.key[static_cast<int>(KeyCode::kLeft)],
+      m_snapshot.key[static_cast<int>(KeyCode::kRight)]);
+    const int y_sign = AxisSign(m_snapshot.key[static_cast<int>(KeyCode::kDown)],
+      m_snapshot.key[static_cast<int>(KeyCode::kUp)]);
+    const int s_sign = AxisSign(m_snapshot.key[static_cast<int>(KeyCode::kS)],
+      m_snapshot.key[static_cast<int>(KeyCode::kW)]);
 
-    void InputController::applyAimStep(
-        float dt,
-        float& angleX,
-        float& angleY,
-        float& speed,
-        Launcher& launcher) const
-    {
-        const AimInputDelta d = computeAimDelta(dt);
-        angleX += d.deltaAngleX;
-        angleY += d.deltaAngleY;
-        speed += d.deltaSpeed;
-        launcher.setAim(angleX, angleY, speed);
-        angleX = launcher.getAngleXDeg();
-        angleY = launcher.getAngleYDeg();
-        speed = launcher.getSpeed();
-    }
+    AimInputDelta out;
+    out.delta_angle_x = static_cast<float>(x_sign) * 30.0f * _dt;
+    out.delta_angle_y = static_cast<float>(y_sign) * 30.0f * _dt;
+    out.delta_speed = static_cast<float>(s_sign) * 10.0f * _dt;
+    return out;
+  }
 
-    void InputController::onKeyPressed(int key, Launcher& launcher)
-    {
-        launcher.chooseKindFromKey(key);
-    }
+  void InputController::ApplyAimStep(float _dt, float& _angle_x, float& _angle_y,
+    float& _speed, Launcher& _launcher) const
+  {
+    const AimInputDelta d = ComputeAimDelta(_dt);
+    _angle_x += d.delta_angle_x;
+    _angle_y += d.delta_angle_y;
+    _speed += d.delta_speed;
+    _launcher.SetAim(_angle_x, _angle_y, _speed);
+    _angle_x = _launcher.GetAngleXDeg();
+    _angle_y = _launcher.GetAngleYDeg();
+    _speed = _launcher.GetSpeed();
+  }
 
-    void InputController::onAimInput(
-        float angleXDeg, float angleYDeg, float speed, Launcher& launcher)
-    {
-        launcher.setAim(angleXDeg, angleYDeg, speed);
-    }
+  void InputController::OnKeyPressed(int _key, Launcher& _launcher)
+  {
+    _launcher.ChooseKindFromKey(_key);
+  }
+
+  void InputController::OnAimInput(float _angle_x_deg, float _angle_y_deg,
+    float _speed, Launcher& _launcher)
+  {
+    _launcher.SetAim(_angle_x_deg, _angle_y_deg, _speed);
+  }
+
 }

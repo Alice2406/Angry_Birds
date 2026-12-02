@@ -1,0 +1,5 @@
+Checks: '-*,readability-function-size'
+HeaderFilterRegex: 'SiegeLab_Library'
+CheckOptions:
+  - key: readability-function-size.LineThreshold
+    value: '25'

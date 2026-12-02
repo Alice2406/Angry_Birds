@@ -1,35 +1,37 @@
 #include "GameEntity.h"
 
-namespace siegelablib {
+namespace siegelablib
+{
 
-    GameEntity::GameEntity() 
-    {
-        body.setPosition(0.0f, 0.0f, 0.0f);
-        body.setVelocity(0.0f, 0.0f, 0.0f);
-        body.setAcceleration(0.0f, -9.81f, 0.0f);
-        body.setDamping(0.99f, 0.8f);
-        body.setAwake(true);
-        body.setCanSleep(true);
-        body.calculateDerivedData();
-    }
+  GameEntity::GameEntity()
+  {
+    m_body.setPosition(0.0f, 0.0f, 0.0f);
+    m_body.setVelocity(0.0f, 0.0f, 0.0f);
+    m_body.setAcceleration(0.0f, -9.81f, 0.0f);
+    m_body.setDamping(0.99f, 0.8f);
+    m_body.setAwake(true);
+    m_body.setCanSleep(true);
+    m_body.calculateDerivedData();
+  }
 
-    void GameEntity::update(float dt) 
-    {
-        body.integrate(dt);
-    }
+  void GameEntity::Update(float _dt)
+  {
+    m_body.integrate(_dt);
+  }
 
-    cyclone::RigidBody& GameEntity::getBody() 
-    {
-        return body;
-    }
+  cyclone::RigidBody& GameEntity::GetBody()
+  {
+    return m_body;
+  }
 
-    const cyclone::RigidBody& GameEntity::getBody() const 
-    {
-        return body;
-    }
+  const cyclone::RigidBody& GameEntity::GetBody() const
+  {
+    return m_body;
+  }
 
-    float GameEntity::getRadius() const
-    {
-        return 0.28f;
-    }
+  float GameEntity::GetRadius() const
+  {
+    return 0.28f;
+  }
+
 }

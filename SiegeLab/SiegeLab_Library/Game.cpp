@@ -1,8 +1,8 @@
-#include "pch.h"
-#include "framework.h"
-
 #include "Game.h"
 
+#include <raylib.h>
+
+#include "AudioFeedback.h"
 #include "Block.h"
 #include "GameOverState.h"
 #include "GameStateMachine.h"
@@ -12,356 +12,491 @@
 #include "PillarBlock.h"
 #include "PlayingState.h"
 #include "Projectile.h"
-#include "raylib.h"
 #include "SceneObjects.h"
+#include "SoundBank.h"
 #include "StandardProjectile.h"
 #include "StartState.h"
 #include "TrajectoryPredictor.h"
 
 namespace siegelablib
 {
-    namespace
+  namespace
+  {
+
+    const int kMaxContacts = 256;
+    const float kFixedDt = 1.0f / 60.0f;
+    const int kMaxStepsPerFrame = 5;
+    const float kImpactThreshold = 0.8f;
+
+    struct CollisionWorkspace
     {
+      cyclone::Contact contacts[kMaxContacts];
+      Block* blocks[SceneObjects::kMaxEntities] = { nullptr };
+      Projectile* projectiles[SceneObjects::kMaxEntities] = { nullptr };
+      const cyclone::RigidBody* seen_a[kMaxContacts] = { nullptr };
+      const cyclone::RigidBody* seen_b[kMaxContacts] = { nullptr };
+    };
 
-        const int kMaxContacts = 256;
-        const float kFixedDt = 1.0f / 60.0f;
-        const int kMaxStepsPerFrame = 5;
-
-        struct AppState
-        {
-            Launcher launcher;
-            InputController input;
-            SceneObjects scene;
-            TrajectoryPredictor predictor;
-            cyclone::ContactResolver resolver{ 16, 16, 0.01f, 0.01f };
-            GameStateMachine stateMachine;
-            GameStateContext stateContext;
-            float angleX = 0.0f;
-            float angleY = 30.0f;
-            float speed = 16.0f;
-            bool prevKey1 = false;
-            bool prevKey2 = false;
-            bool spaceWasDown = false;
-            bool gWasDown = false;
-            bool showGhost = true;
-        };
-
-        struct StateSet
-        {
-            StartState start;
-            PlayingState playing;
-            GameOverState gameOver;
-
-            explicit StateSet(GameStateMachine& machine)
-                : start(machine, playing)
-                , playing(machine, start, gameOver)
-                , gameOver(machine, start)
-            {
-            }
-        };
-
-        Camera3D createCamera()
-        {
-            Camera3D cam = { 0 };
-            cam.position = { -12.0f, 6.0f, 10.0f };
-            cam.target = { 4.0f, 1.0f, 0.0f };
-            cam.up = { 0.0f, 1.0f, 0.0f };
-            cam.fovy = 45.0f;
-            cam.projection = CAMERA_PERSPECTIVE;
-            return cam;
-        }
-
-        void buildPillars(SceneObjects& scene)
-        {
-            scene.createEntity(new PillarBlock(cyclone::Vector3(8.0f, 1.5f, 0.0f)));
-            scene.createEntity(new PillarBlock(cyclone::Vector3(11.0f, 1.5f, 0.0f)));
-            scene.createEntity(new PillarBlock(cyclone::Vector3(14.0f, 1.5f, 0.0f)));
-            scene.createEntity(new PillarBlock(cyclone::Vector3(17.0f, 1.5f, 0.0f)));
-            scene.createEntity(new PillarBlock(cyclone::Vector3(20.0f, 1.5f, 0.0f)));
-            scene.createEntity(new PillarBlock(cyclone::Vector3(23.0f, 1.5f, 0.0f)));
-            scene.createEntity(new PillarBlock(cyclone::Vector3(26.0f, 1.5f, 0.0f)));
-        }
-
-        void updateFlags(AppState& app)
-        {
-            const InputSnapshot& snap = app.input.getSnapshot();
-            const bool k1 = snap.key[static_cast<int>(E_Keys::Key1)];
-            const bool k2 = snap.key[static_cast<int>(E_Keys::Key2)];
-            if (k1 && !app.prevKey1) { app.input.onKeyPressed(1, app.launcher); }
-            if (k2 && !app.prevKey2) { app.input.onKeyPressed(2, app.launcher); }
-            app.prevKey1 = k1;
-            app.prevKey2 = k2;
-
-            if (IsKeyPressed(KEY_ENTER)) { app.stateContext.start_requested = true; }
-            const bool gDown = IsKeyDown(KEY_G);
-            if (gDown && !app.gWasDown) { app.showGhost = !app.showGhost; }
-            app.gWasDown = gDown;
-        }
-
-        void updateAimAndKeys(AppState& app, float dt)
-        {
-            app.input.capture();
-            updateFlags(app);
-            app.input.applyAimStep(
-                dt, app.angleX, app.angleY, app.speed, app.launcher);
-        }
-
-        void shootOnce(AppState& app, const ::Vector3& origin)
-        {
-            const InputSnapshot& snap = app.input.getSnapshot();
-            const bool spaceDown = snap.key[static_cast<int>(E_Keys::Space)];
-            if (app.stateMachine.CanFire() && spaceDown && !app.spaceWasDown)
-            {
-                const ShotSettings cfg = app.launcher.makeShotSettings();
-                const AimVec3 dir = app.launcher.getDirection();
-                const AimVec3 start{ origin.x, origin.y, origin.z };
-                const EntityId id = (cfg.kind == ShotKind::Heavy)
-                    ? app.scene.createEntity<HeavyProjectile>()
-                    : app.scene.createEntity<StandardProjectile>();
-                GameEntity* entity = app.scene.get(id);
-                if (entity != nullptr)
-                {
-                    const cyclone::Vector3 vel(
-                        dir.x * cfg.speed, dir.y * cfg.speed, dir.z * cfg.speed);
-                    entity->getBody().setPosition(start.x, start.y, start.z);
-                    entity->getBody().setVelocity(vel);
-                    entity->getBody().setAwake(true);
-                }
-            }
-            app.spaceWasDown = spaceDown;
-        }
-
-        void detectBlockContacts(
-            Block* const* blocks,
-            int blockCount,
-            const cyclone::CollisionPlane& ground,
-            cyclone::CollisionData& data)
-        {
-            for (int i = 0; i < blockCount; ++i)
-            {
-                if (data.contactsLeft <= 0) { break; }
-                cyclone::CollisionDetector::boxAndHalfSpace(
-                    blocks[i]->getCollider(), ground, &data);
-                for (int j = i + 1; j < blockCount; ++j)
-                {
-                    if (data.contactsLeft <= 0) { break; }
-                    cyclone::CollisionDetector::boxAndBox(
-                        blocks[i]->getCollider(), blocks[j]->getCollider(), &data);
-                }
-            }
-        }
-
-        void detectProjectileContacts(
-            Projectile* const* projectiles,
-            int projCount,
-            Block* const* blocks,
-            int blockCount,
-            const cyclone::CollisionPlane& ground,
-            cyclone::CollisionData& data)
-        {
-            for (int i = 0; i < projCount; ++i)
-            {
-                if (data.contactsLeft <= 0) { break; }
-                cyclone::CollisionDetector::sphereAndTruePlane(
-                    projectiles[i]->getSphere(), ground, &data);
-                for (int b = 0; b < blockCount; ++b)
-                {
-                    if (data.contactsLeft <= 0) { break; }
-                    cyclone::CollisionDetector::boxAndSphere(
-                        blocks[b]->getCollider(), projectiles[i]->getSphere(), &data);
-                }
-                for (int j = i + 1; j < projCount; ++j)
-                {
-                    if (data.contactsLeft <= 0) { break; }
-                    cyclone::CollisionDetector::sphereAndSphere(
-                        projectiles[i]->getSphere(), projectiles[j]->getSphere(), &data);
-                }
-            }
-        }
-
-        void resolveCollisions(
-            SceneObjects& scene, float dt, cyclone::ContactResolver& resolver)
-        {
-            cyclone::CollisionPlane ground;
-            ground.direction = cyclone::Vector3(0.0f, 1.0f, 0.0f);
-            ground.offset = 0.0f;
-
-            cyclone::Contact contacts[kMaxContacts];
-            cyclone::CollisionData data;
-            data.contactArray = contacts;
-            data.contacts = contacts;
-            data.contactsLeft = kMaxContacts;
-            data.contactCount = 0;
-            data.friction = 0.6f;
-            data.restitution = 0.15f;
-            data.tolerance = 0.01f;
-
-            Block* blocks[SceneObjects::MaxEntities] = { nullptr };
-            Projectile* projectiles[SceneObjects::MaxEntities] = { nullptr };
-            int blockCount = 0;
-            int projCount = 0;
-
-            for (int i = 0; i < SceneObjects::MaxEntities; ++i)
-            {
-                const EntityId id{ i, scene.getGenerationAt(i) };
-                GameEntity* entity = scene.get(id);
-                if (entity == nullptr) { continue; }
-                if (Block* b = dynamic_cast<Block*>(entity))
-                {
-                    b->prepareForStep();
-                    blocks[blockCount++] = b;
-                }
-                else if (Projectile* p = dynamic_cast<Projectile*>(entity))
-                {
-                    p->getBody().calculateDerivedData();
-                    p->getSphere().calculateInternals();
-                    projectiles[projCount++] = p;
-                }
-            }
-
-            detectBlockContacts(blocks, blockCount, ground, data);
-            detectProjectileContacts(
-                projectiles, projCount, blocks, blockCount, ground, data);
-
-            if (data.contactCount > 0)
-            {
-                resolver.setIterations(data.contactCount * 4, data.contactCount * 4);
-                resolver.resolveContacts(data.contactArray, data.contactCount, dt);
-            }
-        }
-
-        void drawGhost(const AppState& app, const ::Vector3& origin)
-        {
-            if (!app.showGhost) { return; }
-            const AimVec3 start{ origin.x, origin.y, origin.z };
-            const PredictionPath path = app.predictor.predictUntilFirstContact(
-                app.launcher, start, app.scene);
-            for (int i = 0; i < path.pointCount; ++i)
-            {
-                const ::Vector3 pt{
-                    path.points[i].x, path.points[i].y, path.points[i].z };
-                DrawSphere(pt, 0.08f, SKYBLUE);
-                if (i + 1 < path.pointCount)
-                {
-                    const ::Vector3 next{
-                        path.points[i + 1].x,
-                        path.points[i + 1].y,
-                        path.points[i + 1].z };
-                    DrawLine3D(pt, next, DARKBLUE);
-                }
-            }
-        }
-
-        void drawEntities(SceneObjects& scene)
-        {
-            for (int i = 0; i < SceneObjects::MaxEntities; ++i)
-            {
-                const EntityId id{ i, scene.getGenerationAt(i) };
-                GameEntity* entity = scene.get(id);
-                if (entity == nullptr) { continue; }
-                if (Block* block = dynamic_cast<Block*>(entity))
-                {
-                    block->draw();
-                }
-                else
-                {
-                    const float radius = entity->getRadius();
-                    const Color color = (radius > 0.30f) ? MAROON : ORANGE;
-                    const cyclone::Vector3 pos = entity->getBody().getPosition();
-                    const ::Vector3 drawPos = {
-                        static_cast<float>(pos.x),
-                        static_cast<float>(pos.y),
-                        static_cast<float>(pos.z)
-                    };
-                    DrawSphere(drawPos, radius, color);
-                }
-            }
-        }
-
-        void drawScene3D(AppState& app, const ::Vector3& origin)
-        {
-            const AimVec3 dir = app.launcher.getDirection();
-            const ::Vector3 tip = {
-                origin.x + dir.x * 3.0f,
-                origin.y + dir.y * 3.0f,
-                origin.z + dir.z * 3.0f
-            };
-            DrawPlane({ 0.0f, 0.0f, 0.0f }, { 40.0f, 40.0f }, LIGHTGRAY);
-            DrawGrid(20, 1.0f);
-            DrawSphere(origin, 0.2f, RED);
-            DrawLine3D(origin, tip, BLUE);
-            drawGhost(app, origin);
-            drawEntities(app.scene);
-        }
-
-        void drawHud2D(const AppState& app)
-        {
-            const char* stateTxt = app.stateMachine.CanFire()
-                ? "Etat: PLAYING"
-                : "Etat: START (Entree = jouer)";
-            const char* kindTxt = (app.launcher.getKind() == ShotKind::Heavy)
-                ? "Type: Heavy"
-                : "Type: Standard";
-            const char* ghostTxt = app.showGhost ? "Ghost: ON (G)" : "Ghost: OFF (G)";
-            DrawText(TextFormat("%s | %s | %s", stateTxt, kindTxt, ghostTxt),
-                20, 20, 20, BLACK);
-            DrawText(TextFormat("X: %.1f  Y: %.1f  V: %.1f",
-                app.launcher.getAngleXDeg(), app.launcher.getAngleYDeg(),
-                app.launcher.getSpeed()), 20, 48, 18, DARKGRAY);
-            DrawText("Entree: jouer | Fleches: viser | W/S: vitesse | 1/2: type",
-                20, 74, 16, GRAY);
-            DrawText("G: ghost | Espace: tirer", 20, 94, 16, GRAY);
-        }
-
-        void stepFixed(AppState& app, float& accumulator, float frameDt)
-        {
-            accumulator += frameDt;
-            int steps = 0;
-            while (accumulator >= kFixedDt && steps < kMaxStepsPerFrame)
-            {
-                app.scene.updateAll(kFixedDt);
-                resolveCollisions(app.scene, kFixedDt, app.resolver);
-                app.scene.flushRemovals();
-                app.stateMachine.Update(app.stateContext, kFixedDt);
-                accumulator -= kFixedDt;
-                ++steps;
-            }
-        }
-
-    }  // namespace
-
-    void Game::Run()
+    struct AppState
     {
-        InitWindow(1000, 650, "SiegeLab");
-        SetTargetFPS(60);
+      Launcher launcher;
+      InputController input;
+      SceneObjects scene;
+      TrajectoryPredictor predictor;
+      CollisionWorkspace collision_workspace;
+      cyclone::ContactResolver resolver{ 16, 16, 0.01f, 0.01f };
+      GameStateMachine state_machine;
+      GameStateContext state_context;
+      float angle_x = 0.0f;
+      float angle_y = 30.0f;
+      float speed = 16.0f;
+      bool prev_key_1 = false;
+      bool prev_key_2 = false;
+      bool space_was_down = false;
+      bool g_was_down = false;
+      bool show_ghost = true;
+    };
 
-        AppState app;
-        StateSet states(app.stateMachine);
-        app.stateMachine.Start(states.start, app.stateContext);
-        buildPillars(app.scene);
+    struct StateSet
+    {
+      StartState start;
+      PlayingState playing;
+      GameOverState game_over;
 
-        const Camera3D camera = createCamera();
-        const ::Vector3 origin = { 0.0f, 2.0f, 0.0f };
-        float accumulator = 0.0f;
+      StateSet(GameStateMachine& _machine, AudioFeedback* _audio)
+        : start(_machine, playing),
+        playing(_machine, start, game_over),
+        game_over(_machine, start, _audio)
+      {
+      }
+    };
 
-        while (!WindowShouldClose())
-        {
-            float frameDt = GetFrameTime();
-            if (frameDt > 0.25f) { frameDt = 0.25f; }
-            updateAimAndKeys(app, frameDt);
-            shootOnce(app, origin);
-            stepFixed(app, accumulator, frameDt);
-
-            BeginDrawing();
-            ClearBackground(RAYWHITE);
-            BeginMode3D(camera);
-            drawScene3D(app, origin);
-            EndMode3D();
-            drawHud2D(app);
-            EndDrawing();
-        }
-
-        CloseWindow();
+    Camera3D CreateCamera()
+    {
+      Camera3D cam{ 0 };
+      cam.position = { -12.0f, 6.0f, 10.0f };
+      cam.target = { 4.0f, 1.0f, 0.0f };
+      cam.up = { 0.0f, 1.0f, 0.0f };
+      cam.fovy = 45.0f;
+      cam.projection = CAMERA_PERSPECTIVE;
+      return cam;
     }
+
+    void BuildPillars(SceneObjects& _scene)
+    {
+      _scene.CreateEntity(new PillarBlock(cyclone::Vector3(8.0f, 1.5f, 0.0f)));
+      _scene.CreateEntity(new PillarBlock(cyclone::Vector3(11.0f, 1.5f, 0.0f)));
+      _scene.CreateEntity(new PillarBlock(cyclone::Vector3(14.0f, 1.5f, 0.0f)));
+      _scene.CreateEntity(new PillarBlock(cyclone::Vector3(17.0f, 1.5f, 0.0f)));
+      _scene.CreateEntity(new PillarBlock(cyclone::Vector3(20.0f, 1.5f, 0.0f)));
+      _scene.CreateEntity(new PillarBlock(cyclone::Vector3(23.0f, 1.5f, 0.0f)));
+      _scene.CreateEntity(new PillarBlock(cyclone::Vector3(26.0f, 1.5f, 0.0f)));
+    }
+
+    void UpdateKeyToggles(AppState& _app, const InputSnapshot& _snap)
+    {
+      const bool k1 = _snap.key[static_cast<int>(KeyCode::kKey1)];
+      const bool k2 = _snap.key[static_cast<int>(KeyCode::kKey2)];
+      if (k1 && !_app.prev_key_1)
+      {
+        _app.input.OnKeyPressed(1, _app.launcher);
+      }
+      if (k2 && !_app.prev_key_2)
+      {
+        _app.input.OnKeyPressed(2, _app.launcher);
+      }
+      _app.prev_key_1 = k1;
+      _app.prev_key_2 = k2;
+    }
+
+    void UpdateFlags(AppState& _app)
+    {
+      UpdateKeyToggles(_app, _app.input.GetSnapshot());
+      if (IsKeyPressed(KEY_ENTER))
+      {
+        _app.state_context.start_requested = true;
+      }
+      const bool g_down = IsKeyDown(KEY_G);
+      if (g_down && !_app.g_was_down)
+      {
+        _app.show_ghost = !_app.show_ghost;
+      }
+      _app.g_was_down = g_down;
+    }
+
+    void UpdateAimAndKeys(AppState& _app, float _dt)
+    {
+      _app.input.Capture();
+      UpdateFlags(_app);
+      _app.input.ApplyAimStep(
+        _dt, _app.angle_x, _app.angle_y, _app.speed, _app.launcher);
+    }
+
+    void SpawnProjectile(AppState& _app, const ShotSettings& _cfg,
+      const ::Vector3& _origin, AudioFeedback& _audio)
+    {
+      const AimVec3 dir = _app.launcher.GetDirection();
+      const EntityId id = (_cfg.kind == ShotKind::kHeavy)
+        ? _app.scene.CreateEntity<HeavyProjectile>()
+        : _app.scene.CreateEntity<StandardProjectile>();
+      GameEntity* entity = _app.scene.Get(id);
+      if (entity != nullptr)
+      {
+        const cyclone::Vector3 vel(
+          dir.x * _cfg.speed, dir.y * _cfg.speed, dir.z * _cfg.speed);
+        entity->GetBody().setPosition(_origin.x, _origin.y, _origin.z);
+        entity->GetBody().setVelocity(vel);
+        entity->GetBody().setAwake(true);
+        _audio.OnShotFired();
+      }
+    }
+
+    void ShootOnce(AppState& _app, const ::Vector3& _origin, AudioFeedback& _audio)
+    {
+      const InputSnapshot& snap = _app.input.GetSnapshot();
+      const bool space_down = snap.key[static_cast<int>(KeyCode::kSpace)];
+      if (_app.state_machine.CanFire() && space_down && !_app.space_was_down)
+      {
+        SpawnProjectile(_app, _app.launcher.MakeShotSettings(), _origin, _audio);
+      }
+      _app.space_was_down = space_down;
+    }
+
+    void DetectBlockContacts(Block* const* _blocks, int _block_count,
+      const cyclone::CollisionPlane& _ground,
+      cyclone::CollisionData& _data)
+    {
+      for (int i = 0; i < _block_count; ++i)
+      {
+        if (_data.contactsLeft <= 0)
+        {
+          break;
+        }
+        cyclone::CollisionDetector::boxAndHalfSpace(
+          _blocks[i]->GetCollider(), _ground, &_data);
+        for (int j = i + 1; j < _block_count; ++j)
+        {
+          if (_data.contactsLeft <= 0)
+          {
+            break;
+          }
+          cyclone::CollisionDetector::boxAndBox(
+            _blocks[i]->GetCollider(), _blocks[j]->GetCollider(), &_data);
+        }
+      }
+    }
+
+    void DetectSingleProjectileContacts(Projectile* _proj, int _index,
+      Projectile* const* _projectiles, int _proj_count,
+      Block* const* _blocks, int _block_count,
+      const cyclone::CollisionPlane& _ground,
+      cyclone::CollisionData& _data)
+    {
+      cyclone::CollisionDetector::sphereAndTruePlane(
+        _proj->GetSphere(), _ground, &_data);
+      for (int b = 0; b < _block_count && _data.contactsLeft > 0; ++b)
+      {
+        cyclone::CollisionDetector::boxAndSphere(
+          _blocks[b]->GetCollider(), _proj->GetSphere(), &_data);
+      }
+      for (int j = _index + 1; j < _proj_count && _data.contactsLeft > 0; ++j)
+      {
+        cyclone::CollisionDetector::sphereAndSphere(
+          _proj->GetSphere(), _projectiles[j]->GetSphere(), &_data);
+      }
+    }
+
+    void DetectProjectileContacts(Projectile* const* _projectiles, int _proj_count,
+      Block* const* _blocks, int _block_count,
+      const cyclone::CollisionPlane& _ground,
+      cyclone::CollisionData& _data)
+    {
+      for (int i = 0; i < _proj_count && _data.contactsLeft > 0; ++i)
+      {
+        DetectSingleProjectileContacts(_projectiles[i], i, _projectiles,
+          _proj_count, _blocks, _block_count, _ground, _data);
+      }
+    }
+
+    float ComputeImpactSpeed(const cyclone::Contact& _contact)
+    {
+      cyclone::Vector3 vel_a;
+      cyclone::Vector3 vel_b;
+      if (_contact.body[0] != nullptr)
+      {
+        vel_a = _contact.body[0]->getVelocity();
+        const cyclone::Vector3 arm_a =
+          _contact.contactPoint - _contact.body[0]->getPosition();
+        vel_a += _contact.body[0]->getRotation() % arm_a;
+      }
+      if (_contact.body[1] != nullptr)
+      {
+        vel_b = _contact.body[1]->getVelocity();
+        const cyclone::Vector3 arm_b =
+          _contact.contactPoint - _contact.body[1]->getPosition();
+        vel_b += _contact.body[1]->getRotation() % arm_b;
+      }
+      const float rel =
+        static_cast<float>((vel_a - vel_b) * _contact.contactNormal);
+      return (rel < 0.0f) ? -rel : rel;
+    }
+
+    bool IsSamePair(const cyclone::RigidBody* _a1, const cyclone::RigidBody* _b1,
+      const cyclone::RigidBody* _a2, const cyclone::RigidBody* _b2)
+    {
+      return (_a1 == _a2 && _b1 == _b2) || (_a1 == _b2 && _b1 == _a2);
+    }
+
+    bool WasPairNotified(const cyclone::Contact& _c,
+      const CollisionWorkspace& _ws, int _seen_count)
+    {
+      for (int s = 0; s < _seen_count; ++s)
+      {
+        if (IsSamePair(_c.body[0], _c.body[1], _ws.seen_a[s], _ws.seen_b[s]))
+        {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    void NotifyImpactEvents(const cyclone::CollisionData& _data,
+      CollisionWorkspace& _ws, AudioFeedback& _audio)
+    {
+      int seen_count = 0;
+      for (unsigned int i = 0; i < _data.contactCount; ++i)
+      {
+        const cyclone::Contact& c = _data.contactArray[i];
+        if (WasPairNotified(c, _ws, seen_count))
+        {
+          continue;
+        }
+        const float speed = ComputeImpactSpeed(c);
+        if (speed >= kImpactThreshold)
+        {
+          _ws.seen_a[seen_count] = c.body[0];
+          _ws.seen_b[seen_count] = c.body[1];
+          ++seen_count;
+          CollisionEvent ev;
+          ev.phase = CollisionPhase::kEnter;
+          ev.impact_speed = speed;
+          _audio.OnCollision(ev);
+        }
+      }
+    }
+
+    void CollectBodies(SceneObjects& _scene, Block** _blocks, int& _block_count,
+      Projectile** _projectiles, int& _proj_count)
+    {
+      _block_count = 0;
+      _proj_count = 0;
+      for (int i = 0; i < SceneObjects::kMaxEntities; ++i)
+      {
+        const EntityId id{ i, _scene.GetGenerationAt(i) };
+        GameEntity* entity = _scene.Get(id);
+        if (entity == nullptr)
+        {
+          continue;
+        }
+        if (Block* b = dynamic_cast<Block*>(entity))
+        {
+          b->PrepareForStep();
+          _blocks[_block_count++] = b;
+        }
+        else if (Projectile* p = dynamic_cast<Projectile*>(entity))
+        {
+          p->GetBody().calculateDerivedData();
+          p->GetSphere().calculateInternals();
+          _projectiles[_proj_count++] = p;
+        }
+      }
+    }
+
+    cyclone::CollisionData InitCollisionData(CollisionWorkspace& _ws)
+    {
+      cyclone::CollisionData data;
+      data.contactArray = _ws.contacts;
+      data.contacts = _ws.contacts;
+      data.contactsLeft = kMaxContacts;
+      data.contactCount = 0;
+      data.friction = 0.6f;
+      data.restitution = 0.15f;
+      data.tolerance = 0.01f;
+      return data;
+    }
+
+    void ResolveCollisions(SceneObjects& _scene, float _dt,
+      CollisionWorkspace& _ws, cyclone::ContactResolver& _resolver,
+      AudioFeedback& _audio)
+    {
+      const cyclone::CollisionPlane ground{
+        cyclone::Vector3(0.0f, 1.0f, 0.0f), 0.0f };
+      cyclone::CollisionData data = InitCollisionData(_ws);
+      int block_count = 0;
+      int proj_count = 0;
+      CollectBodies(_scene, _ws.blocks, block_count, _ws.projectiles, proj_count);
+      DetectBlockContacts(_ws.blocks, block_count, ground, data);
+      DetectProjectileContacts(
+        _ws.projectiles, proj_count, _ws.blocks, block_count, ground, data);
+      if (data.contactCount > 0)
+      {
+        NotifyImpactEvents(data, _ws, _audio);
+        _resolver.setIterations(data.contactCount * 4, data.contactCount * 4);
+        _resolver.resolveContacts(data.contactArray, data.contactCount, _dt);
+      }
+    }
+
+    void DrawGhost(const AppState& _app, const ::Vector3& _origin)
+    {
+      if (!_app.show_ghost)
+      {
+        return;
+      }
+      const AimVec3 start{ _origin.x, _origin.y, _origin.z };
+      const PredictionPath path = _app.predictor.PredictUntilFirstContact(
+        _app.launcher, start, _app.scene);
+      for (int i = 0; i < path.point_count; ++i)
+      {
+        const ::Vector3 pt{
+            path.points[i].x, path.points[i].y, path.points[i].z };
+        DrawSphere(pt, 0.08f, SKYBLUE);
+        if (i + 1 < path.point_count)
+        {
+          const ::Vector3 next{
+              path.points[i + 1].x, path.points[i + 1].y, path.points[i + 1].z };
+          DrawLine3D(pt, next, DARKBLUE);
+        }
+      }
+    }
+
+    void DrawSingleEntity(GameEntity& _entity)
+    {
+      Block* block = dynamic_cast<Block*>(&_entity);
+      if (block != nullptr)
+      {
+        block->Draw();
+        return;
+      }
+      const float radius = _entity.GetRadius();
+      const Color color = (radius > 0.30f) ? MAROON : ORANGE;
+      const cyclone::Vector3 pos = _entity.GetBody().getPosition();
+      const ::Vector3 draw_pos = {
+          static_cast<float>(pos.x),
+          static_cast<float>(pos.y),
+          static_cast<float>(pos.z) };
+      DrawSphere(draw_pos, radius, color);
+    }
+
+    void DrawEntities(SceneObjects& _scene)
+    {
+      for (int i = 0; i < SceneObjects::kMaxEntities; ++i)
+      {
+        const EntityId id{ i, _scene.GetGenerationAt(i) };
+        GameEntity* entity = _scene.Get(id);
+        if (entity != nullptr)
+        {
+          DrawSingleEntity(*entity);
+        }
+      }
+    }
+
+    void DrawScene3D(AppState& _app, const ::Vector3& _origin)
+    {
+      const AimVec3 dir = _app.launcher.GetDirection();
+      const ::Vector3 tip = {
+          _origin.x + dir.x * 3.0f,
+          _origin.y + dir.y * 3.0f,
+          _origin.z + dir.z * 3.0f };
+      DrawPlane({ 0.0f, 0.0f, 0.0f }, { 40.0f, 40.0f }, LIGHTGRAY);
+      DrawGrid(20, 1.0f);
+      DrawSphere(_origin, 0.2f, RED);
+      DrawLine3D(_origin, tip, BLUE);
+      DrawGhost(_app, _origin);
+      DrawEntities(_app.scene);
+    }
+
+    void DrawHud2D(const AppState& _app)
+    {
+      const char* state_txt = _app.state_machine.CanFire()
+        ? "Etat: PLAYING"
+        : "Etat: START (Entree = jouer)";
+      const char* kind_txt = (_app.launcher.GetKind() == ShotKind::kHeavy)
+        ? "Type: Heavy"
+        : "Type: Standard";
+      const char* ghost_txt = _app.show_ghost ? "Ghost: ON (G)" : "Ghost: OFF (G)";
+      DrawText(TextFormat("%s | %s | %s", state_txt, kind_txt, ghost_txt),
+        20, 20, 20, BLACK);
+      DrawText(TextFormat("X: %.1f  Y: %.1f  V: %.1f",
+        _app.launcher.GetAngleXDeg(),
+        _app.launcher.GetAngleYDeg(),
+        _app.launcher.GetSpeed()),
+        20, 48, 18, DARKGRAY);
+      DrawText("Entree: jouer | Fleches: viser | W/S: vitesse | 1/2: type",
+        20, 74, 16, GRAY);
+      DrawText("G: ghost | Espace: tirer", 20, 94, 16, GRAY);
+    }
+
+    void StepFixed(AppState& _app, float& _accumulator, float _frame_dt,
+      AudioFeedback& _audio)
+    {
+      _accumulator += _frame_dt;
+      int steps = 0;
+      while (_accumulator >= kFixedDt && steps < kMaxStepsPerFrame)
+      {
+        _app.scene.UpdateAll(kFixedDt);
+        ResolveCollisions(_app.scene, kFixedDt, _app.collision_workspace,
+          _app.resolver, _audio);
+        _app.scene.FlushRemovals();
+        _app.state_machine.Update(_app.state_context, kFixedDt);
+        _accumulator -= kFixedDt;
+        ++steps;
+      }
+    }
+
+    void RunFrame(AppState& _app, const Camera3D& _camera,
+      const ::Vector3& _origin, float& _accumulator, AudioFeedback& _audio)
+    {
+      float frame_dt = GetFrameTime();
+      if (frame_dt > 0.25f)
+      {
+        frame_dt = 0.25f;
+      }
+      UpdateAimAndKeys(_app, frame_dt);
+      ShootOnce(_app, _origin, _audio);
+      StepFixed(_app, _accumulator, frame_dt, _audio);
+      BeginDrawing();
+      ClearBackground(RAYWHITE);
+      BeginMode3D(_camera);
+      DrawScene3D(_app, _origin);
+      EndMode3D();
+      DrawHud2D(_app);
+      EndDrawing();
+    }
+
+  }
+
+  void Game::Run()
+  {
+    InitWindow(1000, 650, "SiegeLab");
+    SetTargetFPS(60);
+    InitAudioDevice();
+    SoundBank sound_bank;
+    sound_bank.LoadAll();
+    AudioFeedback audio(sound_bank);
+    AppState app;
+    StateSet states(app.state_machine, &audio);
+    app.state_machine.Start(states.start, app.state_context);
+    BuildPillars(app.scene);
+    const Camera3D camera = CreateCamera();
+    const ::Vector3 origin = { 0.0f, 2.0f, 0.0f };
+    float accumulator = 0.0f;
+    while (!WindowShouldClose())
+    {
+      RunFrame(app, camera, origin, accumulator, audio);
+    }
+    sound_bank.Unload();
+    CloseAudioDevice();
+    CloseWindow();
+  }
 
 }
