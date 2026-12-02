@@ -8,6 +8,7 @@
 #include "SceneObjects.h"
 #include "StandardProjectile.h"
 #include "raylib.h"
+#include "Block.h"
 
 namespace siegelablib
 {
