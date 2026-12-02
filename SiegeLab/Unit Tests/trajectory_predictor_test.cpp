@@ -106,6 +106,65 @@ namespace tests
 
     TEST(TrajectoryPredictorTests, T04_TrajectoryStopsAtNearestObstacle)
     {
-       
+        cyclone::RigidBody ghostBody;
+        ghostBody.setMass(1.0f);
+        cyclone::Matrix3 inertia;
+        inertia.setDiagonal(0.02f, 0.02f, 0.02f);
+        ghostBody.setInertiaTensor(inertia);
+        ghostBody.setDamping(1.0f, 1.0f);
+        ghostBody.setPosition(-2.03f, 1.0f, 0.0f);
+        ghostBody.setVelocity(3.0f, 0.0f, 0.0f);
+        ghostBody.setAcceleration(0.0f, 0.0f, 0.0f);
+        ghostBody.setCanSleep(false);
+        ghostBody.setAwake(true);
+
+        cyclone::CollisionSphere sphere;
+        sphere.body = &ghostBody;
+        sphere.radius = 0.20f;
+
+        cyclone::RigidBody boxBody;
+        boxBody.setPosition(0.0f, 1.0f, 0.0f);
+        boxBody.calculateDerivedData();
+        cyclone::CollisionBox box;
+        box.body = &boxBody;
+        box.halfSize = cyclone::Vector3(0.25f, 0.25f, 0.25f);
+        box.calculateInternals();
+
+        cyclone::CollisionPlane ground;
+        ground.direction = cyclone::Vector3(0.0f, 1.0f, 0.0f);
+        ground.offset = 0.0f;
+
+        int boxHitStep = -1;
+        int groundHits = 0;
+
+        for (int step = 1; step <= 120; ++step)
+        {
+            ghostBody.integrate(1.0f / 60.0f);
+            sphere.calculateInternals();
+
+            cyclone::Contact c[4];
+            cyclone::CollisionData data;
+            data.contactArray = c;
+            data.contacts = c;
+            data.contactsLeft = 4;
+            data.contactCount = 0;
+            data.friction = 0.0f;
+            data.restitution = 0.0f;
+            data.tolerance = 0.005f;
+
+            cyclone::CollisionDetector::boxAndSphere(box, sphere, &data);
+            if (data.contactCount > 0)
+            {
+                boxHitStep = step;
+                break;
+            }
+
+            cyclone::CollisionDetector::sphereAndTruePlane(sphere, ground, &data);
+            if (data.contactCount > 0) { ++groundHits; }
+        }
+
+        EXPECT_EQ(boxHitStep, 32);
+        EXPECT_EQ(groundHits, 0);
+        EXPECT_NEAR(ghostBody.getPosition().x, -0.43f, 0.005f);
     }
 }

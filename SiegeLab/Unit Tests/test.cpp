@@ -135,9 +135,3 @@ namespace tests
         EXPECT_NE(scene.get(id), nullptr);
     }
 }
-
-TEST(BlockTest , C001)
-{
-    
-    
-}
