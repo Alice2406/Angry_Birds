@@ -1,24 +1,26 @@
-#ifndef SIEGELAB_LIBRARY_GAMEENTITY_H_
-#define SIEGELAB_LIBRARY_GAMEENTITY_H_
+#ifndef SIEGELAB_LIBRARY_GAME_ENTITY_H_
+#define SIEGELAB_LIBRARY_GAME_ENTITY_H_
 
-#include "cyclone/body.h"
+#include <cyclone/body.h>
 
 namespace siegelablib
 {
-    class GameEntity 
-    {
-    public:
-		GameEntity();
-        virtual ~GameEntity() = default;
-        virtual void update(float dt);
-        virtual float getRadius() const;
-        virtual void draw() = 0;
-        cyclone::RigidBody& getBody();
-		const cyclone::RigidBody& getBody() const;
 
-    protected:
-        cyclone::RigidBody body;
-    };
+  class GameEntity
+  {
+  public:
+    GameEntity();
+    virtual ~GameEntity() = default;
+    virtual void Update(float _dt);
+    virtual float GetRadius() const;
+    virtual void Draw() = 0;
+    cyclone::RigidBody& GetBody();
+    const cyclone::RigidBody& GetBody() const;
+
+  protected:
+    cyclone::RigidBody m_body;
+  };
+
 }
 
 #endif

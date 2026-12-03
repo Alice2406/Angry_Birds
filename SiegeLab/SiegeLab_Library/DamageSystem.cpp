@@ -2,74 +2,76 @@
 
 namespace siegelablib
 {
-
-void DamageSystem::RegisterDestructible(EntityId _id,
-                                        cyclone::RigidBody* _body,
-                                        cyclone::real _threshold)
-{
-  m_entries.push_back(Entry{_id, _body, _threshold, 0});
-}
-
-void DamageSystem::RecordImpacts(const cyclone::CollisionData& _data)
-{
-  for (unsigned int i = 0; i < _data.contactCount; ++i)
+  namespace
   {
-    const cyclone::Contact& contact = _data.contactArray[i];
-    cyclone::Vector3 velocity_a;
-    cyclone::Vector3 velocity_b;
-    if (contact.body[0] != nullptr)
+
+    cyclone::Vector3 ComputePointVelocity(const cyclone::RigidBody* _body,
+      const cyclone::Vector3& _contact_point)
     {
-      velocity_a = contact.body[0]->getVelocity();
-      const cyclone::Vector3 arm = contact.contactPoint -
-                                   contact.body[0]->getPosition();
-      velocity_a += contact.body[0]->getRotation() % arm;
+      if (_body == nullptr)
+      {
+        return cyclone::Vector3();
+      }
+      const cyclone::Vector3 arm = _contact_point - _body->getPosition();
+      return _body->getVelocity() + (_body->getRotation() % arm);
     }
-    if (contact.body[1] != nullptr)
+
+  }
+
+  void DamageSystem::RegisterDestructible(EntityId _id, cyclone::RigidBody* _body,
+    cyclone::real _threshold)
+  {
+    m_entries.push_back(Entry{ _id, _body, _threshold, 0.0f });
+  }
+
+  void DamageSystem::RecordImpacts(const cyclone::CollisionData& _data)
+  {
+    for (unsigned int i = 0; i < _data.contactCount; ++i)
     {
-      velocity_b = contact.body[1]->getVelocity();
-      const cyclone::Vector3 arm = contact.contactPoint -
-                                   contact.body[1]->getPosition();
-      velocity_b += contact.body[1]->getRotation() % arm;
-    }
-    const cyclone::real closing_speed =
-        -((velocity_a - velocity_b) * contact.contactNormal);
-    if (closing_speed > 0)
-    {
-      RecordImpact(contact.body[0], closing_speed);
-      RecordImpact(contact.body[1], closing_speed);
+      const cyclone::Contact& contact = _data.contactArray[i];
+      const cyclone::Vector3 vel_a =
+        ComputePointVelocity(contact.body[0], contact.contactPoint);
+      const cyclone::Vector3 vel_b =
+        ComputePointVelocity(contact.body[1], contact.contactPoint);
+      const cyclone::real closing_speed =
+        -((vel_a - vel_b) * contact.contactNormal);
+      if (closing_speed > 0.0f)
+      {
+        RecordImpact(contact.body[0], closing_speed);
+        RecordImpact(contact.body[1], closing_speed);
+      }
     }
   }
-}
 
-void DamageSystem::RecordImpact(cyclone::RigidBody* _body,
-                                cyclone::real _closing_speed)
-{
-  for (Entry& entry : m_entries)
+  void DamageSystem::RecordImpact(cyclone::RigidBody* _body,
+    cyclone::real _closing_speed)
   {
-    if (entry.body == _body && _body != nullptr &&
+    for (Entry& entry : m_entries)
+    {
+      if (entry.body == _body && _body != nullptr &&
         _closing_speed > entry.max_impact)
-    {
-      entry.max_impact = _closing_speed;
+      {
+        entry.max_impact = _closing_speed;
+      }
     }
   }
-}
 
-std::vector<EntityId> DamageSystem::CollectDestroyed() const
-{
-  std::vector<EntityId> destroyed;
-  for (const Entry& entry : m_entries)
+  std::vector<EntityId> DamageSystem::CollectDestroyed() const
   {
-    if (entry.max_impact > entry.threshold)
+    std::vector<EntityId> destroyed;
+    for (const Entry& entry : m_entries)
     {
-      destroyed.push_back(entry.id);
+      if (entry.max_impact > entry.threshold)
+      {
+        destroyed.push_back(entry.id);
+      }
     }
+    return destroyed;
   }
-  return destroyed;
-}
 
-void DamageSystem::Clear()
-{
-  m_entries.clear();
-}
+  void DamageSystem::Clear()
+  {
+    m_entries.clear();
+  }
 
-}  // namespace siegelablib
+}

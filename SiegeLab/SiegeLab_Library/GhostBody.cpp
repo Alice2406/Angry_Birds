@@ -1,83 +1,87 @@
 #include "GhostBody.h"
-#include "cyclone/core.h"
+
+#include <cyclone/core.h>
 
 namespace siegelablib
 {
-    GhostBody::GhostBody()
-        : radius_(0.28f)
+  namespace
+  {
+
+    void ApplyShotProperties(ShotKind _kind, float& _mass, float& _radius)
     {
-        sphere_.body = &body_;
-        sphere_.radius = radius_;
-        sphere_.calculateInternals();
+      _mass = 1.0f;
+      _radius = 0.28f;
+      if (_kind == ShotKind::kHeavy)
+      {
+        _mass = 2.0f;
+        _radius = 0.36f;
+      }
     }
 
-    void GhostBody::configureFromShot(
-        const ShotSettings& settings,
-        const AimVec3& startPos,
-        const AimVec3& direction)
-    {
-        float mass = 1.0f;
-        float radius = 0.28f;
+  }
 
-        if (settings.kind == ShotKind::Heavy)
-        {
-            mass = 2.0f;
-            radius = 0.36f;
-        }
+  GhostBody::GhostBody() : m_radius(0.28f)
+  {
+    m_sphere.body = &m_body;
+    m_sphere.radius = m_radius;
+    m_sphere.calculateInternals();
+  }
 
-        radius_ = radius;
-        body_.setMass(mass);
-        body_.setDamping(0.99f, 0.8f);
-        body_.setAcceleration(cyclone::Vector3::GRAVITY);
+  void GhostBody::ConfigureFromShot(const ShotSettings& _settings,
+    const AimVec3& _start_pos,
+    const AimVec3& _direction)
+  {
+    float mass = 1.0f;
+    float radius = 0.28f;
+    ApplyShotProperties(_settings.kind, mass, radius);
+    m_radius = radius;
+    m_body.setMass(mass);
+    m_body.setDamping(0.99f, 0.8f);
+    m_body.setAcceleration(cyclone::Vector3::GRAVITY);
+    const float inertia_diag = (2.0f / 5.0f) * mass * radius * radius;
+    cyclone::Matrix3 inertia;
+    inertia.setDiagonal(inertia_diag, inertia_diag, inertia_diag);
+    m_body.setInertiaTensor(inertia);
+    cyclone::Vector3 dir(_direction.x, _direction.y, _direction.z);
+    dir.normalise();
+    m_body.setPosition(_start_pos.x, _start_pos.y, _start_pos.z);
+    m_body.setVelocity(dir.x * _settings.speed, dir.y * _settings.speed,
+      dir.z * _settings.speed);
+    m_body.setRotation(0.0f, 0.0f, 0.0f);
+    m_body.clearAccumulators();
+    m_body.setAwake(true);
+    m_body.setCanSleep(false);
+    m_body.calculateDerivedData();
+    m_sphere.body = &m_body;
+    m_sphere.radius = m_radius;
+    m_sphere.offset = cyclone::Matrix4();
+    m_sphere.calculateInternals();
+  }
 
-        const float inertiaDiag = (2.0f / 5.0f) * mass * radius * radius;
-        cyclone::Matrix3 inertia;
-        inertia.setDiagonal(inertiaDiag, inertiaDiag, inertiaDiag);
-        body_.setInertiaTensor(inertia);
+  void GhostBody::StepFixed(float _dt)
+  {
+    m_body.integrate(_dt);
+    m_sphere.calculateInternals();
+  }
 
-        cyclone::Vector3 dir(direction.x, direction.y, direction.z);
-        dir.normalise();
+  AimVec3 GhostBody::GetPosition() const
+  {
+    const cyclone::Vector3 pos = m_body.getPosition();
+    AimVec3 out;
+    out.x = static_cast<float>(pos.x);
+    out.y = static_cast<float>(pos.y);
+    out.z = static_cast<float>(pos.z);
+    return out;
+  }
 
-        body_.setPosition(startPos.x, startPos.y, startPos.z);
-        body_.setVelocity(
-            dir.x * settings.speed,
-            dir.y * settings.speed,
-            dir.z * settings.speed);
-        body_.setRotation(0.0f, 0.0f, 0.0f);
-        body_.clearAccumulators();
-        body_.setAwake(true);
-        body_.setCanSleep(false);
-        body_.calculateDerivedData();
+  const cyclone::CollisionSphere& GhostBody::GetSphere() const
+  {
+    return m_sphere;
+  }
 
-        sphere_.body = &body_;
-        sphere_.radius = radius_;
-        sphere_.offset = cyclone::Matrix4();
-        sphere_.calculateInternals();
-    }
+  cyclone::CollisionSphere& GhostBody::GetSphere()
+  {
+    return m_sphere;
+  }
 
-    void GhostBody::stepFixed(float dt)
-    {
-        body_.integrate(dt);
-        sphere_.calculateInternals();
-    }
-
-    AimVec3 GhostBody::getPosition() const
-    {
-        const cyclone::Vector3 pos = body_.getPosition();
-        AimVec3 out;
-        out.x = static_cast<float>(pos.x);
-        out.y = static_cast<float>(pos.y);
-        out.z = static_cast<float>(pos.z);
-        return out;
-    }
-
-    const cyclone::CollisionSphere& GhostBody::getSphere() const
-    {
-        return sphere_;
-    }
-
-    cyclone::CollisionSphere& GhostBody::getSphere()
-    {
-        return sphere_;
-    }
 }

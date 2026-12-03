@@ -1,171 +1,187 @@
 #include "TrajectoryPredictor.h"
+
+#include <memory>
+
 #include "Launcher.h"
 #include "Projectile.h"
 
 namespace siegelablib
 {
+
+  namespace
+  {
+
+    const float kFixedStepDt = 1.0f / 60.0f;
+    const int kMaxContactChecks = 8;
+    const float kContactTolerance = 0.005f;
+    const float kDefaultObstacleHalfExtent = 0.4f;
+    const int kDefaultObstacleCount = 5;
+
     struct BoxObstacleSnapshot
     {
-        cyclone::RigidBody body;
-        cyclone::CollisionBox box;
+      cyclone::RigidBody body;
+      cyclone::CollisionBox box;
     };
 
     struct ObstacleList
     {
-        static const int MaxCount = 5 + SceneObjects::MaxEntities;
-        BoxObstacleSnapshot boxes[MaxCount];
-        int count = 0;
+      static const int kMaxCount = kDefaultObstacleCount + SceneObjects::kMaxEntities;
+      BoxObstacleSnapshot boxes[kMaxCount];
+      int count = 0;
     };
 
-    static BoxObstacleSnapshot makeBoxObstacle(
-        float posX, float posY, float posZ,
-        float halfX, float halfY, float halfZ)
+    BoxObstacleSnapshot MakeBoxObstacle(float _pos_x, float _pos_y, float _pos_z,
+      float _half_x, float _half_y,
+      float _half_z)
     {
-        BoxObstacleSnapshot obs;
-        obs.body.setPosition(posX, posY, posZ);
-        obs.body.setVelocity(0.0f, 0.0f, 0.0f);
-        obs.body.setRotation(0.0f, 0.0f, 0.0f);
-        obs.body.setInverseMass(0.0f);
-        obs.body.setAwake(false);
-        obs.body.calculateDerivedData();
-        obs.box.body = &obs.body;
-        obs.box.halfSize = cyclone::Vector3(halfX, halfY, halfZ);
-        obs.box.offset = cyclone::Matrix4();
-        obs.box.calculateInternals();
-        return obs;
+      BoxObstacleSnapshot obs;
+      obs.body.setPosition(_pos_x, _pos_y, _pos_z);
+      obs.body.setVelocity(0.0f, 0.0f, 0.0f);
+      obs.body.setRotation(0.0f, 0.0f, 0.0f);
+      obs.body.setInverseMass(0.0f);
+      obs.body.setAwake(false);
+      obs.body.calculateDerivedData();
+      obs.box.body = &obs.body;
+      obs.box.halfSize = cyclone::Vector3(_half_x, _half_y, _half_z);
+      obs.box.offset = cyclone::Matrix4();
+      obs.box.calculateInternals();
+      return obs;
     }
 
-    static void addDefaultObstacles(ObstacleList& list)
+    void AddDefaultObstacles(ObstacleList& _list)
     {
-        list.boxes[list.count++] = makeBoxObstacle(
-            6.0f, 1.25f, 0.0f, 0.4f, 1.25f, 0.4f);
-        list.boxes[list.count++] = makeBoxObstacle(
-            10.0f, 0.5f, 0.0f, 0.5f, 0.5f, 0.5f);
-        list.boxes[list.count++] = makeBoxObstacle(
-            13.0f, 0.8f, -1.0f, 0.2f, 0.8f, 0.2f);
-        list.boxes[list.count++] = makeBoxObstacle(
-            13.0f, 0.8f, 1.0f, 0.2f, 0.8f, 0.2f);
-        list.boxes[list.count++] = makeBoxObstacle(
-            13.0f, 1.7f, 0.0f, 1.2f, 0.2f, 1.2f);
+      _list.boxes[_list.count++] =
+        MakeBoxObstacle(6.0f, 1.25f, 0.0f, 0.4f, 1.25f, 0.4f);
+      _list.boxes[_list.count++] =
+        MakeBoxObstacle(10.0f, 0.5f, 0.0f, 0.5f, 0.5f, 0.5f);
+      _list.boxes[_list.count++] =
+        MakeBoxObstacle(13.0f, 0.8f, -1.0f, 0.2f, 0.8f, 0.2f);
+      _list.boxes[_list.count++] =
+        MakeBoxObstacle(13.0f, 0.8f, 1.0f, 0.2f, 0.8f, 0.2f);
+      _list.boxes[_list.count++] =
+        MakeBoxObstacle(13.0f, 1.7f, 0.0f, 1.2f, 0.2f, 1.2f);
     }
 
-    static ObstacleList buildObstacleList(const SceneObjects& scene)
+    std::unique_ptr<ObstacleList> BuildObstacleList(const SceneObjects& _scene)
     {
-        ObstacleList list;
-        addDefaultObstacles(list);
-        for (int i = 0; i < SceneObjects::MaxEntities
-            && list.count < ObstacleList::MaxCount; ++i)
+      auto list = std::make_unique<ObstacleList>();
+      AddDefaultObstacles(*list);
+      for (int i = 0;
+        i < SceneObjects::kMaxEntities && list->count < ObstacleList::kMaxCount;
+        ++i)
+      {
+        const EntityId id{ i, _scene.GetGenerationAt(i) };
+        const GameEntity* entity = _scene.Get(id);
+        if (entity != nullptr)
         {
-            const EntityId id{ i, scene.getGenerationAt(i) };
-            const GameEntity* entity = scene.get(id);
-            if (entity != nullptr)
-            {
-                const cyclone::Vector3 p = entity->getBody().getPosition();
-                list.boxes[list.count++] = makeBoxObstacle(
-                    static_cast<float>(p.x), static_cast<float>(p.y),
-                    static_cast<float>(p.z), 0.4f, 0.4f, 0.4f);
-            }
+          const cyclone::Vector3 p = entity->GetBody().getPosition();
+          list->boxes[list->count++] = MakeBoxObstacle(
+            static_cast<float>(p.x), static_cast<float>(p.y),
+            static_cast<float>(p.z), kDefaultObstacleHalfExtent,
+            kDefaultObstacleHalfExtent, kDefaultObstacleHalfExtent);
         }
-        return list;
+      }
+      return list;
     }
 
-    static cyclone::CollisionData makeContactData(
-        cyclone::Contact* contacts,
-        int capacity)
+    cyclone::CollisionData MakeContactData(cyclone::Contact* _contacts,
+      int _capacity)
     {
-        cyclone::CollisionData data;
-        data.contactArray = contacts;
-        data.contacts = contacts;
-        data.contactsLeft = capacity;
-        data.contactCount = 0;
-        data.friction = 0.0f;
-        data.restitution = 0.0f;
-        data.tolerance = 0.005f;
-        return data;
+      cyclone::CollisionData data;
+      data.contactArray = _contacts;
+      data.contacts = _contacts;
+      data.contactsLeft = _capacity;
+      data.contactCount = 0;
+      data.friction = 0.0f;
+      data.restitution = 0.0f;
+      data.tolerance = kContactTolerance;
+      return data;
     }
 
-    static bool checkFirstContact(
-        GhostBody& ghost,
-        const cyclone::CollisionPlane& ground,
-        const ObstacleList& obstacles)
+    bool CheckFirstContact(GhostBody& _ghost,
+      const cyclone::CollisionPlane& _ground,
+      const ObstacleList& _obstacles)
     {
-        cyclone::Contact contacts[8];
-        cyclone::CollisionData data = makeContactData(contacts, 8);
-        cyclone::CollisionDetector::sphereAndTruePlane(
-            ghost.getSphere(), ground, &data);
-        if (data.contactCount > 0) { return true; }
-
-        for (int i = 0; i < obstacles.count; ++i)
+      cyclone::Contact contacts[kMaxContactChecks];
+      cyclone::CollisionData data = MakeContactData(contacts, kMaxContactChecks);
+      cyclone::CollisionDetector::sphereAndTruePlane(_ghost.GetSphere(), _ground,
+        &data);
+      if (data.contactCount > 0)
+      {
+        return true;
+      }
+      for (int i = 0; i < _obstacles.count; ++i)
+      {
+        cyclone::CollisionDetector::boxAndSphere(_obstacles.boxes[i].box,
+          _ghost.GetSphere(), &data);
+        if (data.contactCount > 0)
         {
-            cyclone::CollisionDetector::boxAndSphere(
-                obstacles.boxes[i].box, ghost.getSphere(), &data);
-            if (data.contactCount > 0) { return true; }
+          return true;
         }
-        return false;
+      }
+      return false;
     }
 
-    static PredictionPath simulateGhostPath(
-        GhostBody& ghost,
-        const ObstacleList& obstacles,
-        int maxSteps)
+    PredictionPath SimulateGhostPath(GhostBody& _ghost,
+      const ObstacleList& _obstacles,
+      int _max_steps)
     {
-        cyclone::CollisionPlane ground;
-        ground.direction = cyclone::Vector3(0.0f, 1.0f, 0.0f);
-        ground.offset = 0.0f;
+      cyclone::CollisionPlane ground;
+      ground.direction = cyclone::Vector3(0.0f, 1.0f, 0.0f);
+      ground.offset = 0.0f;
 
-        PredictionPath path;
-        path.points[path.pointCount++] = ghost.getPosition();
-        for (int step = 0; step < maxSteps; ++step)
+      PredictionPath path;
+      path.points[path.point_count++] = _ghost.GetPosition();
+      for (int step = 0; step < _max_steps; ++step)
+      {
+        _ghost.StepFixed(kFixedStepDt);
+        if (path.point_count < PredictionPath::kMaxPoints)
         {
-            ghost.stepFixed(1.0f / 60.0f);
-            if (path.pointCount < PredictionPath::MaxPoints)
-            {
-                path.points[path.pointCount++] = ghost.getPosition();
-            }
-            if (checkFirstContact(ghost, ground, obstacles))
-            {
-                path.hitContact = true;
-                return path;
-            }
+          path.points[path.point_count++] = _ghost.GetPosition();
         }
-        path.reachedStepLimit = true;
-        return path;
+        if (CheckFirstContact(_ghost, ground, _obstacles))
+        {
+          path.hit_contact = true;
+          return path;
+        }
+      }
+      path.reached_step_limit = true;
+      return path;
     }
 
-    PredictionPath TrajectoryPredictor::predictUntilFirstContact(
-        const ShotSettings& settings,
-        const AimVec3& startPos,
-        const AimVec3& direction,
-        const SceneObjects& scene,
-        int maxSteps) const
+  }
+
+  PredictionPath TrajectoryPredictor::PredictUntilFirstContact(
+    const ShotSettings& _settings,
+    const AimVec3& _start_pos,
+    const AimVec3& _direction,
+    const SceneObjects& _scene,
+    int _max_steps) const
+  {
+    if (_max_steps <= 0)
     {
-        if (maxSteps <= 0)
-        {
-            PredictionPath empty;
-            empty.reachedStepLimit = true;
-            return empty;
-        }
-        if (maxSteps > PredictionPath::MaxPoints)
-        {
-            maxSteps = PredictionPath::MaxPoints;
-        }
-        const ObstacleList obstacles = buildObstacleList(scene);
-        GhostBody ghost;
-        ghost.configureFromShot(settings, startPos, direction);
-        return simulateGhostPath(ghost, obstacles, maxSteps);
+      PredictionPath empty;
+      empty.reached_step_limit = true;
+      return empty;
     }
-
-    PredictionPath TrajectoryPredictor::predictUntilFirstContact(
-        const Launcher& launcher,
-        const AimVec3& startPos,
-        const SceneObjects& scene,
-        int maxSteps) const
+    if (_max_steps > PredictionPath::kMaxPoints)
     {
-        return predictUntilFirstContact(
-            launcher.makeShotSettings(),
-            startPos,
-            launcher.getDirection(),
-            scene,
-            maxSteps);
+      _max_steps = PredictionPath::kMaxPoints;
     }
+    const std::unique_ptr<ObstacleList> obstacles = BuildObstacleList(_scene);
+    GhostBody ghost;
+    ghost.ConfigureFromShot(_settings, _start_pos, _direction);
+    return SimulateGhostPath(ghost, *obstacles, _max_steps);
+  }
+
+  PredictionPath TrajectoryPredictor::PredictUntilFirstContact(
+    const Launcher& _launcher,
+    const AimVec3& _start_pos,
+    const SceneObjects& _scene,
+    int _max_steps) const
+  {
+    return PredictUntilFirstContact(_launcher.MakeShotSettings(), _start_pos,
+      _launcher.GetDirection(), _scene, _max_steps);
+  }
+
 }

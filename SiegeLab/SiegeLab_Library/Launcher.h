@@ -5,40 +5,42 @@
 
 namespace siegelablib
 {
-    struct LauncherLimits
-    {
-        float minAngleXDeg = -30.0f;
-        float maxAngleXDeg = 30.0f;
-        float minAngleYDeg = 5.0f;
-        float maxAngleYDeg = 55.0f;
-        float minSpeed = 8.0f;
-        float maxSpeed = 22.0f;
-    };
 
-    class Launcher
-    {
-    public:
-        Launcher();
+  struct LauncherLimits
+  {
+    float min_angle_x_deg = -30.0f;
+    float max_angle_x_deg = 30.0f;
+    float min_angle_y_deg = 5.0f;
+    float max_angle_y_deg = 55.0f;
+    float min_speed = 8.0f;
+    float max_speed = 22.0f;
+  };
 
-        void setAim(float angleXDeg, float angleYDeg, float speed);
-        void chooseKindFromKey(int key);
+  class Launcher
+  {
+  public:
+    Launcher();
 
-        float getAngleXDeg() const;
-        float getAngleYDeg() const;
-        float getSpeed() const;
-        ShotKind getKind() const;
-        const LauncherLimits& getLimits() const;
+    void SetAim(float _angle_x_deg, float _angle_y_deg, float _speed);
+    void ChooseKindFromKey(int _key);
 
-        AimVec3 getDirection() const;
-        ShotSettings makeShotSettings() const;
+    float GetAngleXDeg() const;
+    float GetAngleYDeg() const;
+    float GetSpeed() const;
+    ShotKind GetKind() const;
+    const LauncherLimits& GetLimits() const;
 
-    private:
-        LauncherLimits limits_;
-        float angleXDeg_;
-        float angleYDeg_;
-        float speed_;
-        ShotKind kind_;
-    };
+    AimVec3 GetDirection() const;
+    ShotSettings MakeShotSettings() const;
+
+  private:
+    LauncherLimits m_limits;
+    float m_angle_x_deg = 0.0f;
+    float m_angle_y_deg = 30.0f;
+    float m_speed = 16.0f;
+    ShotKind m_kind = ShotKind::kStandard;
+  };
+
 }
 
 #endif

@@ -1,20 +1,22 @@
-#ifndef SIEGELAB_LIBRARY_HEAVYPROJECTILE_H_
-#define SIEGELAB_LIBRARY_HEAVYPROJECTILE_H_ 
+#ifndef SIEGELAB_LIBRARY_HEAVY_PROJECTILE_H_
+#define SIEGELAB_LIBRARY_HEAVY_PROJECTILE_H_
+
 #include "Projectile.h"
 
-namespace siegelablib 
+namespace siegelablib
 {
 
-    class HeavyProjectile : public Projectile 
-    {
-    public:
-        HeavyProjectile();
-        void draw() override;
-        float getRadius() const override;
+  class HeavyProjectile : public Projectile
+  {
+  public:
+    HeavyProjectile();
+    void Draw() override;
+    float GetRadius() const override;
 
-    protected:
-        void configurePhysics() override;
-    };
+  protected:
+    void ConfigurePhysics() override {};
+  };
 
 }
+
 #endif

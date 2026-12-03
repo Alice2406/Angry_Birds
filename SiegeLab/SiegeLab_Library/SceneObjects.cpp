@@ -2,118 +2,129 @@
 
 namespace siegelablib
 {
-    SceneObjects::SceneObjects()
-    {
-        for (int i = 0; i < MaxEntities; ++i)
-        {
-            entities_[i] = nullptr;
-            generations_[i] = 1;
-            toRemove_[i] = false;
-        }
-    }
 
-    SceneObjects::~SceneObjects()
+  SceneObjects::SceneObjects()
+  {
+    for (int i = 0; i < kMaxEntities; ++i)
     {
-        clear();
+      m_entities[i] = nullptr;
+      m_generations[i] = 1;
+      m_to_remove[i] = false;
     }
+  }
 
-    void SceneObjects::clear()
-    {
-        for (int i = 0; i < MaxEntities; ++i)
-        {
-            if (entities_[i] != nullptr)
-            {
-                delete entities_[i];
-                entities_[i] = nullptr;
-            }
-            toRemove_[i] = false;
-            ++generations_[i];
-        }
-    }
+  SceneObjects::~SceneObjects()
+  {
+    Clear();
+  }
 
-    EntityId SceneObjects::createEntity(GameEntity* entity)
+  void SceneObjects::Clear()
+  {
+    for (int i = 0; i < kMaxEntities; ++i)
     {
-        if (entity == nullptr) { return EntityId{ -1, 0 }; }
-        for (int i = 0; i < MaxEntities; ++i)
-        {
-            if (entities_[i] == nullptr)
-            {
-                entities_[i] = entity;
-                toRemove_[i] = false;
-                return EntityId{ i, generations_[i] };
-            }
-        }
-        return EntityId{ -1, 0 };
+      if (m_entities[i] != nullptr)
+      {
+        delete m_entities[i];
+        m_entities[i] = nullptr;
+      }
+      m_to_remove[i] = false;
+      ++m_generations[i];
     }
+  }
 
-    GameEntity* SceneObjects::get(EntityId id)
+  EntityId SceneObjects::CreateEntity(GameEntity* _entity)
+  {
+    if (_entity == nullptr)
     {
-        if (id.slot < 0
-            || id.slot >= MaxEntities
-            || entities_[id.slot] == nullptr
-            || generations_[id.slot] != id.generation)
-        {
-            return nullptr;
-        }
-        return entities_[id.slot];
+      return EntityId{ -1, 0 };
     }
+    for (int i = 0; i < kMaxEntities; ++i)
+    {
+      if (m_entities[i] == nullptr)
+      {
+        m_entities[i] = _entity;
+        m_to_remove[i] = false;
+        return EntityId{ i, m_generations[i] };
+      }
+    }
+    return EntityId{ -1, 0 };
+  }
 
-    void SceneObjects::markForRemoval(EntityId id)
+  GameEntity* SceneObjects::Get(EntityId _id)
+  {
+    if (_id.slot < 0 || _id.slot >= kMaxEntities ||
+      m_entities[_id.slot] == nullptr ||
+      m_generations[_id.slot] != _id.generation)
     {
-        if (id.slot >= 0
-            && id.slot < MaxEntities
-            && entities_[id.slot] != nullptr
-            && generations_[id.slot] == id.generation)
-        {
-            toRemove_[id.slot] = true;
-        }
+      return nullptr;
     }
+    return m_entities[_id.slot];
+  }
 
-    void SceneObjects::flushRemovals()
+  void SceneObjects::MarkForRemoval(EntityId _id)
+  {
+    if (_id.slot >= 0 && _id.slot < kMaxEntities &&
+      m_entities[_id.slot] != nullptr &&
+      m_generations[_id.slot] == _id.generation)
     {
-        for (int i = 0; i < MaxEntities; ++i)
-        {
-            if (toRemove_[i] && entities_[i] != nullptr)
-            {
-                delete entities_[i];
-                entities_[i] = nullptr;
-                ++generations_[i];
-                toRemove_[i] = false;
-            }
-        }
+      m_to_remove[_id.slot] = true;
     }
+  }
 
-    const GameEntity* SceneObjects::get(EntityId id) const
+  void SceneObjects::FlushRemovals()
+  {
+    for (int i = 0; i < kMaxEntities; ++i)
     {
-        if (id.slot < 0
-            || id.slot >= MaxEntities
-            || entities_[id.slot] == nullptr
-            || generations_[id.slot] != id.generation)
-        {
-            return nullptr;
-        }
-        return entities_[id.slot];
+      if (m_to_remove[i] && m_entities[i] != nullptr)
+      {
+        delete m_entities[i];
+        m_entities[i] = nullptr;
+        ++m_generations[i];
+        m_to_remove[i] = false;
+      }
     }
+  }
 
-    int SceneObjects::getGenerationAt(int slot) const
+  const GameEntity* SceneObjects::Get(EntityId _id) const
+  {
+    if (_id.slot < 0 || _id.slot >= kMaxEntities ||
+      m_entities[_id.slot] == nullptr ||
+      m_generations[_id.slot] != _id.generation)
     {
-        if (slot < 0 || slot >= MaxEntities) { return 0; }
-        return generations_[slot];
+      return nullptr;
     }
+    return m_entities[_id.slot];
+  }
 
-    void SceneObjects::updateAll(float dt)
+  int SceneObjects::GetGenerationAt(int _slot) const
+  {
+    if (_slot < 0 || _slot >= kMaxEntities)
     {
-        for (int i = 0; i < MaxEntities; ++i)
-        {
-            if (entities_[i] != nullptr) { entities_[i]->update(dt); }
-        }
+      return 0;
     }
+    return m_generations[_slot];
+  }
 
-    void SceneObjects::drawAll()
+  void SceneObjects::UpdateAll(float _dt)
+  {
+    for (int i = 0; i < kMaxEntities; ++i)
     {
-        for (int i = 0; i < MaxEntities; ++i)
-        {
-            if (entities_[i] != nullptr) { entities_[i]->draw(); }
-        }
+      if (m_entities[i] != nullptr)
+      {
+        m_entities[i]->Update(_dt);
+      }
     }
+  }
+
+  void SceneObjects::DrawAll()
+  {
+    for (int i = 0; i < kMaxEntities; ++i)
+    {
+      if (m_entities[i] != nullptr)
+      {
+        m_entities[i]->Draw();
+      }
+    }
+  }
+
 }

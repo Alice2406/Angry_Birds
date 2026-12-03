@@ -1,17 +1,15 @@
 #include "StandardProjectile.h"
-#include "raylib.h"
 
-namespace siegelablib {
+namespace siegelablib
+{
 
-    StandardProjectile::StandardProjectile() 
-    {
-        configurePhysics();
-    }
+  StandardProjectile::StandardProjectile()
+  {
+    SetupBodyAndSphere(1.0f, 0.28f);
+  }
 
-    void StandardProjectile::configurePhysics() 
-    {
-		setupBodyAndSphere(1.0f, 0.28f); //fonction virtuelle de projectile
-    }
-	void StandardProjectile::draw() {}
+  void StandardProjectile::Draw()
+  {
+  }
 
 }

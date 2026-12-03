@@ -1,5 +1,5 @@
-﻿#ifndef SIEGELAB_LIBRARY_DAMAGESYSTEM_H_
-#define SIEGELAB_LIBRARY_DAMAGESYSTEM_H_
+﻿#ifndef SIEGELAB_LIBRARY_DAMAGE_SYSTEM_H_
+#define SIEGELAB_LIBRARY_DAMAGE_SYSTEM_H_
 
 #include <vector>
 
@@ -12,30 +12,29 @@
 namespace siegelablib
 {
 
-    class DamageSystem
+  class DamageSystem
+  {
+  public:
+    void RegisterDestructible(EntityId _id, cyclone::RigidBody* _body,
+      cyclone::real _threshold);
+    void RecordImpacts(const cyclone::CollisionData& _data);
+    std::vector<EntityId> CollectDestroyed() const;
+    void Clear();
+
+  private:
+    struct Entry
     {
-    public:
-        void RegisterDestructible(EntityId _id, cyclone::RigidBody* _body,
-                                  cyclone::real _threshold);
-        void RecordImpacts(const cyclone::CollisionData& _data);
-        std::vector<EntityId> CollectDestroyed() const;
-        void Clear();
-
-    private:
-        struct Entry
-        {
-            EntityId id;
-            cyclone::RigidBody* body = nullptr;
-            cyclone::real threshold = 0;
-            cyclone::real max_impact = 0;
-        };
-
-        void RecordImpact(cyclone::RigidBody* _body,
-                          cyclone::real _closing_speed);
-
-        std::vector<Entry> m_entries;
+      EntityId id;
+      cyclone::RigidBody* body = nullptr;
+      cyclone::real threshold = 0.0f;
+      cyclone::real max_impact = 0.0f;
     };
 
-}  
+    void RecordImpact(cyclone::RigidBody* _body, cyclone::real _closing_speed);
 
-#endif  
+    std::vector<Entry> m_entries;
+  };
+
+}
+
+#endif

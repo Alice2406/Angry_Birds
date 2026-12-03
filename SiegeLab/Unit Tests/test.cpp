@@ -1,143 +1,150 @@
 #include "pch.h"
-#include "../SiegeLab_Library/EntityId.h"
-#include "../SiegeLab_Library/ObjectPool.h"
-#include "../SiegeLab_Library/SceneObjects.h"
+
+#include <type_traits>
+
+#include "EntityId.h"
+#include "ObjectPool.h"
+#include "SceneObjects.h"
 
 namespace tests
 {
-    class DummyProjectileA : public siegelablib::GameEntity
+
+  class DummyProjectileA : public siegelablib::GameEntity
+  {
+  public:
+    void Draw() override
     {
-    public:
-        void draw() override {}
-    };
-
-    class DummyProjectileB : public siegelablib::GameEntity
-    {
-    public:
-        void draw() override {}
-    };
-
-    TEST(PoolTests, P01_CapacityLimit)
-    {
-        siegelablib::ObjectPool<int, 3> pool;
-        const siegelablib::EntityId id1 = pool.create(10);
-        const siegelablib::EntityId id2 = pool.create(20);
-        const siegelablib::EntityId id3 = pool.create(30);
-        const siegelablib::EntityId id4 = pool.create(40);
-
-        EXPECT_GE(id1.slot, 0);
-        EXPECT_GE(id2.slot, 0);
-        EXPECT_GE(id3.slot, 0);
-        EXPECT_EQ(id4.slot, -1);
-
-        ASSERT_NE(pool.get(id1), nullptr);
-        ASSERT_NE(pool.get(id2), nullptr);
-        ASSERT_NE(pool.get(id3), nullptr);
-        EXPECT_EQ(*pool.get(id1), 10);
-        EXPECT_EQ(*pool.get(id2), 20);
-        EXPECT_EQ(*pool.get(id3), 30);
     }
+  };
 
-    TEST(PoolTests, P02_RecycledSlotChangesGeneration)
+  class DummyProjectileB : public siegelablib::GameEntity
+  {
+  public:
+    void Draw() override
     {
-        siegelablib::ObjectPool<int, 1> pool;
-        const siegelablib::EntityId idA = pool.create(7);
-        const int genAvant = idA.generation;
-
-        EXPECT_TRUE(pool.destroy(idA));
-        const siegelablib::EntityId idB = pool.create(42);
-        EXPECT_EQ(idB.slot, 0);
-        EXPECT_NE(idB.generation, genAvant);
     }
+  };
 
-    TEST(PoolTests, P03_StaleHandleRejected)
-    {
-        siegelablib::ObjectPool<int, 1> pool;
-        const siegelablib::EntityId idA = pool.create(7);
-        EXPECT_TRUE(pool.destroy(idA));
+  TEST(PoolTests, P01_CapacityLimit)
+  {
+    siegelablib::ObjectPool<int, 3> pool;
+    const siegelablib::EntityId id_1 = pool.Create(10);
+    const siegelablib::EntityId id_2 = pool.Create(20);
+    const siegelablib::EntityId id_3 = pool.Create(30);
+    const siegelablib::EntityId id_4 = pool.Create(40);
 
-        const siegelablib::EntityId idB = pool.create(42);
-        EXPECT_EQ(pool.get(idA), nullptr);
-        ASSERT_NE(pool.get(idB), nullptr);
-        EXPECT_EQ(*pool.get(idB), 42);
-    }
+    EXPECT_GE(id_1.slot, 0);
+    EXPECT_GE(id_2.slot, 0);
+    EXPECT_GE(id_3.slot, 0);
+    EXPECT_EQ(id_4.slot, -1);
 
-    TEST(PoolTests, P04_LiveAddressStable)
-    {
-        siegelablib::ObjectPool<int, 3> pool;
-        const siegelablib::EntityId idA = pool.create(10);
-        const int* adresseA = pool.get(idA);
-        ASSERT_NE(adresseA, nullptr);
+    ASSERT_NE(pool.Get(id_1), nullptr);
+    ASSERT_NE(pool.Get(id_2), nullptr);
+    ASSERT_NE(pool.Get(id_3), nullptr);
+    EXPECT_EQ(*pool.Get(id_1), 10);
+    EXPECT_EQ(*pool.Get(id_2), 20);
+    EXPECT_EQ(*pool.Get(id_3), 30);
+  }
 
-        pool.create(20);
-        pool.create(30);
+  TEST(PoolTests, P02_RecycledSlotChangesGeneration)
+  {
+    siegelablib::ObjectPool<int, 1> pool;
+    const siegelablib::EntityId id_a = pool.Create(7);
+    const int gen_before = id_a.generation;
 
-        const int* adresseApres = pool.get(idA);
-        EXPECT_EQ(adresseApres, adresseA);
-        ASSERT_NE(adresseApres, nullptr);
-        EXPECT_EQ(*adresseApres, 10);
-    }
+    EXPECT_TRUE(pool.Destroy(id_a));
+    const siegelablib::EntityId id_b = pool.Create(42);
+    EXPECT_EQ(id_b.slot, 0);
+    EXPECT_NE(id_b.generation, gen_before);
+  }
 
-    TEST(PoolTests, P05_ClearInvalidatesHandles)
-    {
-        siegelablib::ObjectPool<int, 2> pool;
-        const siegelablib::EntityId idA = pool.create(10);
-        const siegelablib::EntityId idB = pool.create(20);
-        pool.clear();
+  TEST(PoolTests, P03_StaleHandleRejected)
+  {
+    siegelablib::ObjectPool<int, 1> pool;
+    const siegelablib::EntityId id_a = pool.Create(7);
+    EXPECT_TRUE(pool.Destroy(id_a));
 
-        EXPECT_EQ(pool.get(idA), nullptr);
-        EXPECT_EQ(pool.get(idB), nullptr);
+    const siegelablib::EntityId id_b = pool.Create(42);
+    EXPECT_EQ(pool.Get(id_a), nullptr);
+    ASSERT_NE(pool.Get(id_b), nullptr);
+    EXPECT_EQ(*pool.Get(id_b), 42);
+  }
 
-        const siegelablib::EntityId idC = pool.create(30);
-        EXPECT_GE(idC.slot, 0);
-        ASSERT_NE(pool.get(idC), nullptr);
-        EXPECT_EQ(*pool.get(idC), 30);
-    }
+  TEST(PoolTests, P04_LiveAddressStable)
+  {
+    siegelablib::ObjectPool<int, 3> pool;
+    const siegelablib::EntityId id_a = pool.Create(10);
+    const int* address_a = pool.Get(id_a);
+    ASSERT_NE(address_a, nullptr);
 
-    TEST(SceneObjectsTests, GO01_FactoryCreatesDerivedTypes)
-    {
-        siegelablib::SceneObjects scene;
-        const siegelablib::EntityId id1 = scene.createEntity<DummyProjectileA>();
-        const siegelablib::EntityId id2 = scene.createEntity<DummyProjectileB>();
+    pool.Create(20);
+    pool.Create(30);
 
-        EXPECT_GE(id1.slot, 0);
-        EXPECT_GE(id2.slot, 0);
-        EXPECT_NE(id1.slot, id2.slot);
-        EXPECT_NE(scene.get(id1), nullptr);
-        EXPECT_NE(scene.get(id2), nullptr);
-        EXPECT_NE(scene.get(id1), scene.get(id2));
-    }
+    const int* address_after = pool.Get(id_a);
+    EXPECT_EQ(address_after, address_a);
+    ASSERT_NE(address_after, nullptr);
+    EXPECT_EQ(*address_after, 10);
+  }
 
-    TEST(SceneObjectsTests, GO05_StableAddressAndSafeRemoval)
-    {
-        siegelablib::SceneObjects scene;
-        const siegelablib::EntityId idA = scene.createEntity<DummyProjectileA>();
-        const siegelablib::GameEntity* adresseAvant = scene.get(idA);
-        ASSERT_NE(adresseAvant, nullptr);
+  TEST(PoolTests, P05_ClearInvalidatesHandles)
+  {
+    siegelablib::ObjectPool<int, 2> pool;
+    const siegelablib::EntityId id_a = pool.Create(10);
+    const siegelablib::EntityId id_b = pool.Create(20);
+    pool.Clear();
 
-        scene.createEntity<DummyProjectileB>();
-        scene.createEntity<DummyProjectileA>();
-        scene.createEntity<DummyProjectileB>();
-        EXPECT_EQ(scene.get(idA), adresseAvant);
+    EXPECT_EQ(pool.Get(id_a), nullptr);
+    EXPECT_EQ(pool.Get(id_b), nullptr);
 
-        scene.markForRemoval(idA);
-        scene.flushRemovals();
-        EXPECT_EQ(scene.get(idA), nullptr);
-    }
+    const siegelablib::EntityId id_c = pool.Create(30);
+    EXPECT_GE(id_c.slot, 0);
+    ASSERT_NE(pool.Get(id_c), nullptr);
+    EXPECT_EQ(*pool.Get(id_c), 30);
+  }
 
-    TEST(SceneObjectsTests, GO06_ConstrainedFactoryChecksType)
-    {
-        EXPECT_TRUE((std::is_base_of<siegelablib::GameEntity, DummyProjectileA>::value));
-        EXPECT_FALSE((std::is_base_of<siegelablib::GameEntity, int>::value));
+  TEST(SceneObjectsTests, GO01_FactoryCreatesDerivedTypes)
+  {
+    siegelablib::SceneObjects scene;
+    const siegelablib::EntityId id_1 = scene.CreateEntity<DummyProjectileA>();
+    const siegelablib::EntityId id_2 = scene.CreateEntity<DummyProjectileB>();
 
-        siegelablib::SceneObjects scene;
-        const siegelablib::EntityId id = scene.createEntity<DummyProjectileA>();
-        EXPECT_NE(scene.get(id), nullptr);
-    }
-}
+    EXPECT_GE(id_1.slot, 0);
+    EXPECT_GE(id_2.slot, 0);
+    EXPECT_NE(id_1.slot, id_2.slot);
+    EXPECT_NE(scene.Get(id_1), nullptr);
+    EXPECT_NE(scene.Get(id_2), nullptr);
+    EXPECT_NE(scene.Get(id_1), scene.Get(id_2));
+  }
 
-TEST(BlockTest , C001)
-{
-    
-    
+  TEST(SceneObjectsTests, GO05_StableAddressAndSafeRemoval)
+  {
+    siegelablib::SceneObjects scene;
+    const siegelablib::EntityId id_a = scene.CreateEntity<DummyProjectileA>();
+    const siegelablib::GameEntity* address_before = scene.Get(id_a);
+    ASSERT_NE(address_before, nullptr);
+
+    scene.CreateEntity<DummyProjectileB>();
+    scene.CreateEntity<DummyProjectileA>();
+    scene.CreateEntity<DummyProjectileB>();
+    EXPECT_EQ(scene.Get(id_a), address_before);
+
+    scene.MarkForRemoval(id_a);
+    scene.FlushRemovals();
+    EXPECT_EQ(scene.Get(id_a), nullptr);
+  }
+
+  TEST(SceneObjectsTests, GO06_ConstrainedFactoryChecksType)
+  {
+    const bool is_valid =
+      std::is_base_of<siegelablib::GameEntity, DummyProjectileA>::value;
+    const bool is_invalid =
+      std::is_base_of<siegelablib::GameEntity, int>::value;
+    EXPECT_TRUE(is_valid);
+    EXPECT_FALSE(is_invalid);
+
+    siegelablib::SceneObjects scene;
+    const siegelablib::EntityId id = scene.CreateEntity<DummyProjectileA>();
+    EXPECT_NE(scene.Get(id), nullptr);
+  }
+
 }

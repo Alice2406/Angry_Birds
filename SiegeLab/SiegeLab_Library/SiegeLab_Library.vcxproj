@@ -70,6 +70,11 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <EnableClangTidyCodeAnalysis>true</EnableClangTidyCodeAnalysis>
+    <EnableMicrosoftCodeAnalysis>true</EnableMicrosoftCodeAnalysis>
+    <RunCodeAnalysis>false</RunCodeAnalysis>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -153,6 +158,8 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="AudioFeedback.h" />
+    <ClInclude Include="AudioTypes.h" />
     <ClInclude Include="Block.h" />
     <ClInclude Include="CageBlock.h" />
     <ClInclude Include="CubeBlock.h" />
@@ -161,27 +168,36 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameEntity.h" />
+    <ClInclude Include="GameOverState.h" />
+    <ClInclude Include="GameStateMachine.h" />
     <ClInclude Include="GhostBody.h" />
     <ClInclude Include="HeavyProjectile.h" />
+    <ClInclude Include="IGameState.h" />
     <ClInclude Include="InputController.h" />
     <ClInclude Include="Launcher.h" />
     <ClInclude Include="LevelBuilder.h" />
     <ClInclude Include="ObjectPool.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="PlayingState.h" />
     <ClInclude Include="Projectile.h" />
     <ClInclude Include="PillarBlock.h" />
     <ClInclude Include="SceneObjects.h" />
     <ClInclude Include="ShotSettings.h" />
+    <ClInclude Include="SoundBank.h" />
     <ClInclude Include="StandardProjectile.h" />
+    <ClInclude Include="StartState.h" />
     <ClInclude Include="TrajectoryPredictor.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AudioFeedback.cpp" />
     <ClCompile Include="Block.cpp" />
     <ClCompile Include="CageBlock.cpp" />
     <ClCompile Include="CubeBlock.cpp" />
     <ClCompile Include="DamageSystem.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameEntity.cpp" />
+    <ClCompile Include="GameOverState.cpp" />
+    <ClCompile Include="GameStateMachine.cpp" />
     <ClCompile Include="GhostBody.cpp" />
     <ClCompile Include="HeavyProjectile.cpp" />
     <ClCompile Include="InputController.cpp" />
@@ -194,9 +210,12 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="PillarBlock.cpp" />
+    <ClCompile Include="PlayingState.cpp" />
     <ClCompile Include="Projectile.cpp" />
     <ClCompile Include="SceneObjects.cpp" />
+    <ClCompile Include="SoundBank.cpp" />
     <ClCompile Include="StandardProjectile.cpp" />
+    <ClCompile Include="StartState.cpp" />
     <ClCompile Include="TrajectoryPredictor.cpp" />
   </ItemGroup>
   <ItemGroup>
