@@ -162,6 +162,7 @@
     <ClInclude Include="AudioTypes.h" />
     <ClInclude Include="Block.h" />
     <ClInclude Include="CageBlock.h" />
+    <ClInclude Include="CameraManager.h" />
     <ClInclude Include="CollisionEvent.h" />
     <ClInclude Include="CollisionEventDispatcher.h" />
     <ClInclude Include="ContactSnapshot.h" />
@@ -175,17 +176,20 @@
     <ClInclude Include="GameStateMachine.h" />
     <ClInclude Include="GhostBody.h" />
     <ClInclude Include="HeavyProjectile.h" />
+    <ClInclude Include="ICameraController.h" />
     <ClInclude Include="IGameState.h" />
     <ClInclude Include="InputController.h" />
     <ClInclude Include="Launcher.h" />
     <ClInclude Include="LevelBuilder.h" />
     <ClInclude Include="ObjectPool.h" />
+    <ClInclude Include="OrbitCamera.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="PhysicsRegistration.h" />
     <ClInclude Include="PhysicsWorld.h" />
     <ClInclude Include="PlayingState.h" />
     <ClInclude Include="Projectile.h" />
     <ClInclude Include="PillarBlock.h" />
+    <ClInclude Include="SceneId.h" />
     <ClInclude Include="SceneObjects.h" />
     <ClInclude Include="ShotSettings.h" />
     <ClInclude Include="SoundBank.h" />
@@ -197,6 +201,7 @@
     <ClCompile Include="AudioFeedback.cpp" />
     <ClCompile Include="Block.cpp" />
     <ClCompile Include="CageBlock.cpp" />
+    <ClCompile Include="CameraManager.cpp" />
     <ClCompile Include="CollisionEventDispatcher.cpp" />
     <ClCompile Include="CubeBlock.cpp" />
     <ClCompile Include="DamageSystem.cpp" />
@@ -206,9 +211,11 @@
     <ClCompile Include="GameStateMachine.cpp" />
     <ClCompile Include="GhostBody.cpp" />
     <ClCompile Include="HeavyProjectile.cpp" />
+    <ClCompile Include="ICameraController.cpp" />
     <ClCompile Include="InputController.cpp" />
     <ClCompile Include="Launcher.cpp" />
     <ClCompile Include="LevelBuilder.cpp" />
+    <ClCompile Include="OrbitCamera.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
@@ -220,6 +227,7 @@
     <ClCompile Include="PillarBlock.cpp" />
     <ClCompile Include="PlayingState.cpp" />
     <ClCompile Include="Projectile.cpp" />
+    <ClCompile Include="SceneId.cpp" />
     <ClCompile Include="SceneObjects.cpp" />
     <ClCompile Include="SoundBank.cpp" />
     <ClCompile Include="StandardProjectile.cpp" />

@@ -48,6 +48,20 @@ namespace siegelablib
     {
       m_snapshot.key[i] = IsKeyDown(kRaylibKeys[i]);
     }
+
+    m_snapshot.right_mouse_down = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+    m_snapshot.mouse_delta = GetMouseDelta();
+    m_snapshot.mouse_wheel = GetMouseWheelMove();
+
+    // Camera bindings are intentionally disjoint from launcher arrows and W/S.
+    m_snapshot.camera_yaw_axis = static_cast<float>(AxisSign(
+      IsKeyDown(KEY_A), IsKeyDown(KEY_D)));
+    m_snapshot.camera_pitch_axis = static_cast<float>(AxisSign(
+      IsKeyDown(KEY_PAGE_DOWN), IsKeyDown(KEY_PAGE_UP)));
+
+    m_snapshot.loadF1 = IsKeyDown(KEY_F1);
+    m_snapshot.loadF2 = IsKeyDown(KEY_F2);
+    m_snapshot.loadF3 = IsKeyDown(KEY_F3);
   }
 
   const InputSnapshot& InputController::GetSnapshot() const

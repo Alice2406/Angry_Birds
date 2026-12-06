@@ -1,6 +1,8 @@
 #ifndef SIEGELAB_LIBRARY_INPUT_CONTROLLER_H_
 #define SIEGELAB_LIBRARY_INPUT_CONTROLLER_H_
 
+#include <raylib.h>
+
 namespace siegelablib
 {
 
@@ -23,6 +25,19 @@ namespace siegelablib
   struct InputSnapshot
   {
     bool key[static_cast<int>(KeyCode::kCount)] = { false };
+
+    bool right_mouse_down = false;
+    ::Vector2 mouse_delta = { 0.0f, 0.0f };
+    float mouse_wheel = 0.0f;
+
+    // Camera-only keyboard axes; launcher arrows and W/S remain unchanged.
+    float camera_yaw_axis = 0.0f;
+    float camera_pitch_axis = 0.0f;
+
+    // Level-selection keys (sampled as held state; Game handles press edges).
+    bool loadF1 = false;
+    bool loadF2 = false;
+    bool loadF3 = false;
   };
 
   struct AimInputDelta

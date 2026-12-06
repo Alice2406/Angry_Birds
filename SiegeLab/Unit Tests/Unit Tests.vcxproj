@@ -126,6 +126,10 @@
     <ClCompile Include="test.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="Test_InputSnapshot.cpp" />
+    <ClCompile Include="Test_LevelBuilder.cpp" />
+    <ClCompile Include="Test_OrbitCamera.cpp" />
+    <ClCompile Include="Test_PhysicsWorld.cpp" />
     <ClCompile Include="trajectory_predictor_test.cpp" />
   </ItemGroup>
   <ItemGroup>

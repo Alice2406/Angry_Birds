@@ -15,7 +15,7 @@ namespace siegelablib
     const int kMaxContactChecks = 8;
     const float kContactTolerance = 0.005f;
     const float kDefaultObstacleHalfExtent = 0.4f;
-    const int kDefaultObstacleCount = 5;
+    
 
     struct BoxObstacleSnapshot
     {
@@ -25,7 +25,7 @@ namespace siegelablib
 
     struct ObstacleList
     {
-      static const int kMaxCount = kDefaultObstacleCount + SceneObjects::kMaxEntities;
+      static const int kMaxCount = SceneObjects::kMaxEntities;
       BoxObstacleSnapshot boxes[kMaxCount];
       int count = 0;
     };
@@ -48,24 +48,10 @@ namespace siegelablib
       return obs;
     }
 
-    void AddDefaultObstacles(ObstacleList& _list)
-    {
-      _list.boxes[_list.count++] =
-        MakeBoxObstacle(6.0f, 1.25f, 0.0f, 0.4f, 1.25f, 0.4f);
-      _list.boxes[_list.count++] =
-        MakeBoxObstacle(10.0f, 0.5f, 0.0f, 0.5f, 0.5f, 0.5f);
-      _list.boxes[_list.count++] =
-        MakeBoxObstacle(13.0f, 0.8f, -1.0f, 0.2f, 0.8f, 0.2f);
-      _list.boxes[_list.count++] =
-        MakeBoxObstacle(13.0f, 0.8f, 1.0f, 0.2f, 0.8f, 0.2f);
-      _list.boxes[_list.count++] =
-        MakeBoxObstacle(13.0f, 1.7f, 0.0f, 1.2f, 0.2f, 1.2f);
-    }
-
+    
     std::unique_ptr<ObstacleList> BuildObstacleList(const SceneObjects& _scene)
     {
       auto list = std::make_unique<ObstacleList>();
-      AddDefaultObstacles(*list);
       for (int i = 0;
         i < SceneObjects::kMaxEntities && list->count < ObstacleList::kMaxCount;
         ++i)

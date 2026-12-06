@@ -62,6 +62,29 @@ void PhysicsWorld::RegisterGround(const cyclone::CollisionPlane& _plane)
   m_has_ground = true;
 }
 
+void PhysicsWorld::RegisterJoint(cyclone::Joint& _joint)
+{
+  m_joints.push_back(&_joint);
+}
+
+void PhysicsWorld::UnregisterJoint(cyclone::Joint& _joint)
+{
+  m_joints.erase(std::remove(m_joints.begin(), m_joints.end(), &_joint),
+    m_joints.end());
+}
+
+void PhysicsWorld::RegisterForceGenerator(cyclone::RigidBody& _body,
+                                         cyclone::ForceGenerator& _generator)
+{
+  m_force_registry.add(&_body, &_generator);
+}
+
+void PhysicsWorld::UnregisterForceGenerator(cyclone::RigidBody& _body,
+                                            cyclone::ForceGenerator& _generator)
+{
+  m_force_registry.remove(&_body, &_generator);
+}
+
 void PhysicsWorld::UnregisterObject(EntityId _id)
 {
   m_objects.erase(std::remove_if(m_objects.begin(), m_objects.end(),
@@ -112,6 +135,7 @@ void PhysicsWorld::Capture(const cyclone::Contact* _contacts, unsigned _count)
 void PhysicsWorld::Step(float _dt)
 {
   m_snapshots.clear();
+  m_force_registry.updateForces(_dt);
   std::vector<cyclone::RigidBody*> integrated;
   for (Registration& item : m_objects)
   {
@@ -137,6 +161,15 @@ void PhysicsWorld::Step(float _dt)
   data.tolerance = kTolerance;
   m_coverage_complete = true;
   Detect(data);
+  for (cyclone::Joint* joint : m_joints)
+  {
+    if (joint != nullptr && data.contactsLeft > 0)
+    {
+      const unsigned count = joint->addContact(data.contacts,
+        static_cast<unsigned>(data.contactsLeft));
+      data.addContacts(count);
+    }
+  }
   if (data.contactCount > 0)
   {
     m_resolver.setIterations(data.contactCount * 4, data.contactCount * 4);
@@ -218,6 +251,8 @@ void PhysicsWorld::Reset()
   m_pairs.clear();
   m_snapshots.clear();
   m_objects.clear();
+  m_joints.clear();
+  m_force_registry.clear();
   m_has_ground = false;
   m_coverage_complete = true;
 }

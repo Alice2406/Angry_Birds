@@ -7,6 +7,8 @@
 #include <cyclone/collide_fine.h>
 #include <cyclone/contacts.h>
 #include <cyclone/core.h>
+#include <cyclone/fgen.h>
+#include <cyclone/joints.h>
 
 #include "CollisionEventDispatcher.h"
 #include "ContactSnapshot.h"
@@ -24,6 +26,12 @@ class PhysicsWorld
   void RegisterBox(EntityId _id, cyclone::RigidBody& _body,
                    cyclone::CollisionBox& _box);
   void RegisterGround(const cyclone::CollisionPlane& _plane);
+  void RegisterJoint(cyclone::Joint& _joint);
+  void UnregisterJoint(cyclone::Joint& _joint);
+  void RegisterForceGenerator(cyclone::RigidBody& _body,
+                              cyclone::ForceGenerator& _generator);
+  void UnregisterForceGenerator(cyclone::RigidBody& _body,
+                                cyclone::ForceGenerator& _generator);
   void UnregisterObject(EntityId _id);
   void Step(float _dt);
   void Reset();
@@ -55,6 +63,8 @@ class PhysicsWorld
   void GenerateEvents();
   EntityId FindId(const cyclone::RigidBody* _body) const;
   std::vector<Registration> m_objects;
+  std::vector<cyclone::Joint*> m_joints;
+  cyclone::ForceRegistry m_force_registry;
   std::vector<cyclone::Contact> m_contacts;
   std::vector<ContactSnapshot> m_snapshots;
   std::map<std::pair<int, int>, PairState> m_pairs;

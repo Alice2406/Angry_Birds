@@ -1,12 +1,15 @@
-#include "Game.h"
+﻿#include "Game.h"
 
 #include <raylib.h>
 
 #include <algorithm>
+#include <memory>
 #include <vector>
 
 #include "AudioFeedback.h"
 #include "Block.h"
+#include "CameraManager.h"
+#include "OrbitCamera.h"
 #include "DamageSystem.h"
 #include "GameOverState.h"
 #include "GameStateMachine.h"
@@ -46,16 +49,21 @@ namespace siegelablib
       LevelBuilder level_builder;
       GameStateMachine state_machine;
       GameStateContext state_context;
+      bool game_finished = false;      // vrai quand le niveau 3 est gagné
+      float level_clear_timer = 0.0f;  // petit délai avant le niveau suivant
       float angle_x = 0.0f;
       float angle_y = 30.0f;
       float speed = 16.0f;
       bool prev_key_1 = false;
       bool prev_key_2 = false;
+      bool prev_load_f1 = false;
+      bool prev_load_f2 = false;
+      bool prev_load_f3 = false;
       bool space_was_down = false;
       bool g_was_down = false;
       bool show_ghost = true;
 
-      AppState() : level_builder(scene, damage)
+      AppState() : level_builder(scene, damage, world)
       {
       }
     };
@@ -73,17 +81,6 @@ namespace siegelablib
       {
       }
     };
-
-    Camera3D CreateCamera()
-    {
-      Camera3D cam{ 0 };
-      cam.position = { -12.0f, 6.0f, 10.0f };
-      cam.target = { 4.0f, 1.0f, 0.0f };
-      cam.up = { 0.0f, 1.0f, 0.0f };
-      cam.fovy = 45.0f;
-      cam.projection = CAMERA_PERSPECTIVE;
-      return cam;
-    }
 
     void BuildPillars(SceneObjects& _scene)
     {
@@ -123,10 +120,32 @@ namespace siegelablib
       {
         _app.state_context.reset_requested = true;
       }
-      if (IsKeyPressed(KEY_N) &&
-          _app.state_context.outcome == GameOutcome::kWin)
+      if (_app.state_context.reset_requested &&
+              (_app.game_finished ||
+               _app.state_context.outcome == GameOutcome::kLose))
       {
-        _app.state_context.next_level_requested = true;
+        _app.state_context.level_index = 1;
+      }
+      _app.game_finished = false;
+      _app.level_clear_timer = 0.0f;
+      if (_app.state_context.outcome == GameOutcome::kWin &&
+         !_app.game_finished)
+      {
+        if (_app.state_context.level_index <
+            _app.state_context.level_count)
+        {
+          _app.level_clear_timer += GetFrameTime();
+          if (_app.level_clear_timer >= 2.0f ||
+              IsKeyPressed(KEY_N))
+          {
+            _app.state_context.next_level_requested = true;
+            _app.level_clear_timer = 0.0f;
+          }
+        }
+        else
+        {
+          _app.game_finished = true;
+        }
       }
       const bool g_down = IsKeyDown(KEY_G);
       if (g_down && !_app.g_was_down)
@@ -312,8 +331,45 @@ namespace siegelablib
       DrawText(TextFormat("Munitions: %d | Cibles: %d | Score: %d",
         _app.state_context.ammo_left, _app.state_context.targets_left,
         _app.state_context.score), 20, 118, 18, DARKBLUE);
-      DrawText("G: ghost | Espace: tirer | R: recommencer | N: suivant",
+      DrawText("G: ghost | Espace: tirer | R: recommencer | F1/F2/F3: niveaux",
         20, 142, 16, GRAY);
+    }
+    void DrawEndScreen(const AppState& _app)
+    {
+      const GameOutcome outcome = _app.state_context.outcome;
+      if (outcome == GameOutcome::kNone)
+      {
+        return;
+      }
+      const int w = GetScreenWidth();
+      const int h = GetScreenHeight();
+      DrawRectangle(0, 0, w, h, Fade(BLACK, 0.55f));
+      const char* title = "";
+      const char* sub = "";
+      Color color = WHITE;
+      if (outcome == GameOutcome::kLose)
+      {
+        title = "DEFAITE";
+        sub = "Plus de tirs ! R : recommencer";
+        color = RED;
+      }
+      else if (_app.game_finished)
+      {
+        title = "VICTOIRE !";
+        sub = TextFormat("Score final : %d  |  R : rejouer",
+          _app.state_context.score);
+        color = GOLD;
+      }
+      else
+      {
+        title = "NIVEAU TERMINE !";
+        sub = "Niveau suivant dans un instant... (N : passer)";
+        color = GREEN;
+      }
+      const int title_w = MeasureText(title, 60);
+      DrawText(title, (w - title_w) / 2, h / 2 - 60, 60, color);
+      const int sub_w = MeasureText(sub, 24);
+      DrawText(sub, (w - sub_w) / 2, h / 2 + 20, 24, RAYWHITE);
     }
     void Reset(AppState& _app)
     {
@@ -321,7 +377,7 @@ namespace siegelablib
       _app.registered.clear();
       _app.damage.Clear();
     }
-    void StepFixed(AppState& _app, StateSet& _states,
+   void StepFixed(AppState& _app, StateSet& _states,
       float& _accumulator, float _frame_dt)
     {
       RegisterScene(_app);
@@ -346,16 +402,55 @@ namespace siegelablib
         }
         _app.scene.FlushRemovals();
         UnregisterRemoved(_app);
+
         _app.state_machine.Update(_app.state_context, kFixedDt);
+
+        // Victoire : cage détruite
+        if (_app.state_context.outcome == GameOutcome::kWin)
+        {
+          if (_app.state_context.level_index >=
+              _app.state_context.level_count)
+          {
+            // Fin du niveau 3 : écran victoire, on attend R
+            _app.game_finished = true;
+          }
+          else
+          {
+            // Niveau 1 ou 2 : passage automatique après 2 secondes
+            _app.level_clear_timer += kFixedDt;
+            if (_app.level_clear_timer >= 2.0f)
+            {
+              _app.state_context.next_level_requested = true;
+            }
+          }
+        }
+
         if (_app.state_context.reset_requested ||
             _app.state_context.next_level_requested)
         {
-          if (_app.state_context.next_level_requested &&
-              _app.state_context.level_index <
-                _app.state_context.level_count)
+          const bool was_next = _app.state_context.next_level_requested;
+          const bool restart_all =
+            _app.state_context.reset_requested &&
+            (_app.state_context.outcome == GameOutcome::kLose ||
+             _app.game_finished);
+
+          if (restart_all)
+          {
+            _app.state_context.level_index = 1;
+            _app.state_context.score = 0;
+          }
+          else if (was_next &&
+                   _app.state_context.level_index <
+                     _app.state_context.level_count)
+          {
             ++_app.state_context.level_index;
+          }
+
           _app.state_context.reset_requested = false;
           _app.state_context.next_level_requested = false;
+          _app.game_finished = false;
+          _app.level_clear_timer = 0.0f;
+
           Reset(_app);
           _app.state_context.targets_left =
             _app.level_builder.Build(_app.state_context.level_index);
@@ -363,9 +458,14 @@ namespace siegelablib
           _app.state_context.out_of_ammo = false;
           _app.state_context.bodies_settled = false;
           _app.state_context.settle_timer = 0.0f;
+          _app.state_context.outcome = GameOutcome::kNone;
           _app.world.RegisterGround(cyclone::CollisionPlane{
             cyclone::Vector3(0.0f, 1.0f, 0.0f), 0.0f });
-          _app.state_machine.Start(_states.start, _app.state_context);
+
+          // TransitionTo (et non Start) : Start() ne fait rien
+          // quand un état est déjà actif (ex. GameOver).
+          _app.state_machine.TransitionTo(
+            _states.start, _app.state_context);
         }
         _accumulator -= kFixedDt;
         ++steps;
@@ -374,8 +474,9 @@ namespace siegelablib
 
   
 
-    void RunFrame(AppState& _app, StateSet& _states, const Camera3D& _camera,
-      const ::Vector3& _origin, float& _accumulator, AudioFeedback& _audio)
+    void RunFrame(AppState& _app, StateSet& _states,
+      CameraManager& _camera_manager, const ::Vector3& _origin,
+      float& _accumulator, AudioFeedback& _audio)
     {
       float frame_dt = GetFrameTime();
       if (frame_dt > 0.25f)
@@ -383,14 +484,16 @@ namespace siegelablib
         frame_dt = 0.25f;
       }
       UpdateAimAndKeys(_app, frame_dt);
+      _camera_manager.Update(_app.input.GetSnapshot(), frame_dt);
       ShootOnce(_app, _origin, _audio);
       StepFixed(_app, _states, _accumulator, frame_dt);
       BeginDrawing();
       ClearBackground(RAYWHITE);
-      BeginMode3D(_camera);
+      BeginMode3D(_camera_manager.GetCamera());
       DrawScene3D(_app, _origin);
       EndMode3D();
       DrawHud2D(_app);
+      DrawEndScreen(_app);
       EndDrawing();
     }
 
@@ -413,12 +516,14 @@ namespace siegelablib
         cyclone::Vector3(0.0f, 1.0f, 0.0f), 0.0f });
     app.audio_subscription = app.world.Subscribe(audio);
     app.damage_subscription = app.world.Subscribe(app.damage);
-    const Camera3D camera = CreateCamera();
+    CameraManager camera_manager;
+    camera_manager.SetActive(std::unique_ptr<ICameraController>(
+      new OrbitCamera({ 0.0f, 1.0f, 0.0f }, 12.0f, 90.0f)));
     const ::Vector3 origin = { 0.0f, 2.0f, 0.0f };
     float accumulator = 0.0f;
     while (!WindowShouldClose())
     {
-      RunFrame(app, states, camera, origin, accumulator, audio);
+      RunFrame(app, states, camera_manager, origin, accumulator, audio);
     }
     Reset(app);
     sound_bank.Unload();
