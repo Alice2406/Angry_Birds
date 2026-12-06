@@ -8,6 +8,7 @@
 
 #include "Block.h"
 #include "CubeBlock.h"
+#include "PhysicsWorld.h"
 #include "PillarBlock.h"
 #include "SceneObjects.h"
 
@@ -18,7 +19,7 @@ void Game::Run()
 
     siegelablib::Launcher launcher;
     siegelablib::InputController input;
-
+    siegelablib::PhysicsWorld world;
     float angleX = 0.0f;
     float angleY = 30.0f;
     float speed = 16.0f;

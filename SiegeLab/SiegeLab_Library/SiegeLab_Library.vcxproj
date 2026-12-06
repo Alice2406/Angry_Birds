@@ -166,6 +166,8 @@
     <ClInclude Include="LevelBuilder.h" />
     <ClInclude Include="ObjectPool.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="PhysicsRegistration.h" />
+    <ClInclude Include="PhysicsWorld.h" />
     <ClInclude Include="PillarBlock.h" />
     <ClInclude Include="SceneObjects.h" />
     <ClInclude Include="ShotSettings.h" />
@@ -186,6 +188,8 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="PhysicsRegistration.cpp" />
+    <ClCompile Include="PhysicsWorld.cpp" />
     <ClCompile Include="PillarBlock.cpp" />
     <ClCompile Include="SceneObjects.cpp" />
   </ItemGroup>
