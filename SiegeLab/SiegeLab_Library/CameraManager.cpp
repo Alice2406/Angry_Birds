@@ -1,21 +1,40 @@
 ﻿#include "CameraManager.h"
 
-#include <utility>
-
 #include "ICameraController.h"
 #include "InputController.h"
 
 namespace siegelablib
 {
 
-    CameraManager::~CameraManager() = default;
-    CameraManager::CameraManager(CameraManager&&) noexcept = default;
-    CameraManager& CameraManager::operator=(CameraManager&&) noexcept = default;
-
-    void CameraManager::SetActive(
-      std::unique_ptr<ICameraController> _controller)
+    CameraManager::~CameraManager()
     {
-        m_active_controller = std::move(_controller);
+        delete m_active_controller;
+    }
+
+    CameraManager::CameraManager(CameraManager&& _other) noexcept
+        : m_active_controller(_other.m_active_controller)
+    {
+        _other.m_active_controller = nullptr;
+    }
+
+    CameraManager& CameraManager::operator=(CameraManager&& _other) noexcept
+    {
+        if (this != &_other)
+        {
+            delete m_active_controller;
+            m_active_controller = _other.m_active_controller;
+            _other.m_active_controller = nullptr;
+        }
+        return *this;
+    }
+
+    void CameraManager::SetActive(ICameraController* _controller)
+    {
+        if (m_active_controller != _controller)
+        {
+            delete m_active_controller;
+            m_active_controller = _controller;
+        }
     }
 
     void CameraManager::Update(const InputSnapshot& _input, float _dt)

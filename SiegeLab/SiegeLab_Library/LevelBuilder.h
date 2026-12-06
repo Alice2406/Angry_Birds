@@ -1,7 +1,6 @@
 ﻿#ifndef SIEGELAB_LIBRARY_LEVEL_BUILDER_H_
 #define SIEGELAB_LIBRARY_LEVEL_BUILDER_H_
 
-#include <memory>
 #include <vector>
 
 #include <cyclone/core.h>
@@ -20,6 +19,9 @@ namespace siegelablib
     public:
         LevelBuilder(SceneObjects& _scene, DamageSystem& _damage,
           PhysicsWorld& _world);
+        ~LevelBuilder();
+        LevelBuilder(const LevelBuilder&) = delete;
+        LevelBuilder& operator=(const LevelBuilder&) = delete;
         int Build(int _level_index);
         bool IsTarget(EntityId _id) const;
         void RemoveTarget(EntityId _id);
@@ -33,18 +35,24 @@ namespace siegelablib
         void BuildLevelOne();
         void BuildLevelTwo();
         void BuildLevelThree();
+        void BuildWreckingBall();
+        void BuildLevelThreeStructure();
         void ReleaseConstraints();
+        void ReleaseSprings();
+        void ReleaseJoints();
 
         SceneObjects& m_scene;
         DamageSystem& m_damage;
         PhysicsWorld& m_world;
-        std::unique_ptr<cyclone::Joint> m_seesaw_joint;
-        std::unique_ptr<cyclone::Joint> m_wrecking_ball_joint;
+        cyclone::Joint* m_seesaw_joint = nullptr;
+        cyclone::Joint* m_wrecking_ball_joint = nullptr;
         struct SpringRegistration
         {
             cyclone::RigidBody* body;
-            std::unique_ptr<cyclone::Spring> spring;
+            cyclone::Spring* spring;
         };
+        void RegisterSpring(GameEntity* _body, GameEntity* _anchor,
+          float _spring_k, float _rest_length);
         std::vector<SpringRegistration> m_springs;
         std::vector<EntityId> m_targets;
     };

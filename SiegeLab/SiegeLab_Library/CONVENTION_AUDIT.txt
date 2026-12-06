@@ -1,0 +1,36 @@
+SiegeLab Library — rapport de refactorisation
+
+Travail réalisé
+- Refactorisation des fonctions longues signalées par le contrôle antérieur :
+  Game::Run, UpdateFlags, DrawHud2D, GhostBody::ConfigureFromShot,
+  LevelBuilder::BuildLevelTwo et BuildLevelThree, PhysicsWorld::Step,
+  Detect et GenerateEvents, ainsi que SimulateGhostPath. Les traitements
+  sont répartis en fonctions auxiliaires appelées depuis les fonctions
+  d’origine.
+- Remplacement des std::unique_ptr/std::make_unique par des pointeurs bruts
+  possédés explicitement. CameraManager détruit son contrôleur, assure le
+  transfert lors des déplacements et détruit l’ancien contrôleur lors du
+  remplacement. LevelBuilder désenregistre puis détruit ressorts et joints
+  avant la remise à zéro de la scène et à sa destruction. Les instantanés de
+  collision du prédicteur sont désormais stockés localement par valeur.
+- Mise à jour de cette archive en conservant les autres fichiers/binaires.
+
+Contrôles
+- Les 68 fichiers .cpp/.h inclus ont été audités : aucune occurrence des
+  pointeurs intelligents recherchés, aucune ligne supérieure à 80 caractères,
+  aucun espace/tabulation de fin et aucune tabulation. Le contrôle de longueur
+  n’a relevé aucune fonction de plus de 25 lignes dans l’audit automatisé.
+- Archive relue : 118 entrées, dont 68 sources/en-têtes et 29 fichiers .obj.
+- Aucun compilateur C++ ni outil MSBuild n’est disponible dans cet environnement;
+  aucun build ou test d’exécution n’a donc pu être effectué.
+
+Limites
+- La vérification de fonctions est automatisée et fondée sur une analyse
+  syntaxique simplifiée, pas sur un parseur C++ complet. Aucun test de non-
+  régression n’a vérifié le comportement à l’exécution.
+- Le projet dépend de raylib et Cyclone et l’environnement ne fournit pas de
+  compilateur/configuration de build utilisable ici. La compatibilité de
+  compilation demeure à confirmer dans Visual Studio.
+- Les autres règles de convention (notamment les gardes de certains en-têtes,
+  l’ordre/complétude des inclusions et l’ensemble des règles de nommage) ne
+  font pas l’objet d’une certification exhaustive dans cette passe.

@@ -32,7 +32,7 @@ namespace
     return sign;
   }
 
-}  // namespace
+}  
 
 namespace siegelablib
 {
@@ -71,9 +71,11 @@ namespace siegelablib
 
   AimInputDelta InputController::ComputeAimDelta(float _dt) const
   {
-    const int x_sign = AxisSign(m_snapshot.key[static_cast<int>(KeyCode::kLeft)],
+    const int x_sign = AxisSign(
+      m_snapshot.key[static_cast<int>(KeyCode::kLeft)],
       m_snapshot.key[static_cast<int>(KeyCode::kRight)]);
-    const int y_sign = AxisSign(m_snapshot.key[static_cast<int>(KeyCode::kDown)],
+    const int y_sign = AxisSign(
+      m_snapshot.key[static_cast<int>(KeyCode::kDown)],
       m_snapshot.key[static_cast<int>(KeyCode::kUp)]);
     const int s_sign = AxisSign(m_snapshot.key[static_cast<int>(KeyCode::kS)],
       m_snapshot.key[static_cast<int>(KeyCode::kW)]);
@@ -85,8 +87,8 @@ namespace siegelablib
     return out;
   }
 
-  void InputController::ApplyAimStep(float _dt, float& _angle_x, float& _angle_y,
-    float& _speed, Launcher& _launcher) const
+  void InputController::ApplyAimStep(float _dt, float& _angle_x,
+    float& _angle_y, float& _speed, Launcher& _launcher) const
   {
     const AimInputDelta d = ComputeAimDelta(_dt);
     _angle_x += d.delta_angle_x;

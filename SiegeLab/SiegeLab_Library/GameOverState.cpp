@@ -20,11 +20,11 @@ namespace siegelablib
     }
   }
 
-  void GameOverState::OnExit(GameStateContext& /*_context*/)
+  void GameOverState::OnExit(GameStateContext& )
   {
   }
 
-  void GameOverState::Update(GameStateContext& _context, float /*_dt*/)
+  void GameOverState::Update(GameStateContext& _context, float )
   {
     if (_context.reset_requested)
     {

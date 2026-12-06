@@ -132,10 +132,8 @@ void PhysicsWorld::Capture(const cyclone::Contact* _contacts, unsigned _count)
   }
 }
 
-void PhysicsWorld::Step(float _dt)
+void PhysicsWorld::IntegrateBodies(float _dt)
 {
-  m_snapshots.clear();
-  m_force_registry.updateForces(_dt);
   std::vector<cyclone::RigidBody*> integrated;
   for (Registration& item : m_objects)
   {
@@ -147,10 +145,49 @@ void PhysicsWorld::Step(float _dt)
       integrated.push_back(item.body);
     }
     else if (item.body->getInverseMass() == 0.0f)
+    {
       item.body->calculateDerivedData();
+    }
     if (item.sphere != nullptr) item.sphere->calculateInternals();
     if (item.box != nullptr) item.box->calculateInternals();
   }
+}
+
+void PhysicsWorld::AddJointContacts(cyclone::CollisionData& _data)
+{
+  for (cyclone::Joint* joint : m_joints)
+  {
+    if (joint != nullptr && _data.contactsLeft > 0)
+    {
+      const unsigned count = joint->addContact(_data.contacts,
+          static_cast<unsigned>(_data.contactsLeft));
+      _data.addContacts(count);
+    }
+  }
+}
+
+void PhysicsWorld::ResolveContacts(cyclone::CollisionData& _data, float _dt)
+{
+  if (_data.contactCount <= 0) return;
+  m_resolver.setIterations(_data.contactCount * 4, _data.contactCount * 4);
+  m_resolver.resolveContacts(_data.contactArray, _data.contactCount, _dt);
+}
+
+void PhysicsWorld::UpdateDerivedData()
+{
+  for (Registration& item : m_objects)
+  {
+    item.body->calculateDerivedData();
+    if (item.sphere != nullptr) item.sphere->calculateInternals();
+    if (item.box != nullptr) item.box->calculateInternals();
+  }
+}
+
+void PhysicsWorld::Step(float _dt)
+{
+  m_snapshots.clear();
+  m_force_registry.updateForces(_dt);
+  IntegrateBodies(_dt);
   cyclone::CollisionData data;
   data.contactArray = m_contacts.data();
   data.contacts = m_contacts.data();
@@ -161,55 +198,69 @@ void PhysicsWorld::Step(float _dt)
   data.tolerance = kTolerance;
   m_coverage_complete = true;
   Detect(data);
-  for (cyclone::Joint* joint : m_joints)
-  {
-    if (joint != nullptr && data.contactsLeft > 0)
-    {
-      const unsigned count = joint->addContact(data.contacts,
-        static_cast<unsigned>(data.contactsLeft));
-      data.addContacts(count);
-    }
-  }
-  if (data.contactCount > 0)
-  {
-    m_resolver.setIterations(data.contactCount * 4, data.contactCount * 4);
-    m_resolver.resolveContacts(data.contactArray, data.contactCount, _dt);
-  }
-  for (Registration& item : m_objects)
-  {
-    item.body->calculateDerivedData();
-    if (item.sphere != nullptr) item.sphere->calculateInternals();
-    if (item.box != nullptr) item.box->calculateInternals();
-  }
+  AddJointContacts(data);
+  ResolveContacts(data, _dt);
+  UpdateDerivedData();
   GenerateEvents();
+}
+
+void PhysicsWorld::DetectGroundContacts(Registration& _item,
+    cyclone::CollisionData& _data)
+{
+  if (_data.contactsLeft <= 0)
+  {
+    m_coverage_complete = false;
+    return;
+  }
+  if (_item.shape == Shape::kBox && m_has_ground)
+    cyclone::CollisionDetector::boxAndHalfSpace(*_item.box, m_ground, &_data);
+  if (_item.shape == Shape::kSphere && m_has_ground)
+    cyclone::CollisionDetector::sphereAndTruePlane(*_item.sphere, m_ground,
+        &_data);
+}
+
+void PhysicsWorld::DetectPairContacts(Registration& _first,
+    Registration& _second, cyclone::CollisionData& _data)
+{
+  if (_first.body->getInverseMass() == 0.0f &&
+      _second.body->getInverseMass() == 0.0f) return;
+  if (_data.contactsLeft <= 0)
+  {
+    m_coverage_complete = false;
+    return;
+  }
+  if (_first.shape == Shape::kBox && _second.shape == Shape::kBox)
+    cyclone::CollisionDetector::boxAndBox(*_first.box, *_second.box, &_data);
+  else if (_first.shape == Shape::kBox)
+    cyclone::CollisionDetector::boxAndSphere(*_first.box, *_second.sphere,
+        &_data);
+  else if (_second.shape == Shape::kBox)
+    cyclone::CollisionDetector::boxAndSphere(*_second.box, *_first.sphere,
+        &_data);
+  else
+    cyclone::CollisionDetector::sphereAndSphere(*_first.sphere,
+        *_second.sphere, &_data);
 }
 
 void PhysicsWorld::Detect(cyclone::CollisionData& _data)
 {
   for (size_t i = 0; i < m_objects.size(); ++i)
   {
-    Registration& a = m_objects[i];
-    if (_data.contactsLeft <= 0) { m_coverage_complete = false; return; }
-    if (a.shape == Shape::kBox && m_has_ground)
-      cyclone::CollisionDetector::boxAndHalfSpace(*a.box, m_ground, &_data);
-    if (a.shape == Shape::kSphere && m_has_ground)
-      cyclone::CollisionDetector::sphereAndTruePlane(*a.sphere, m_ground,
-                                                      &_data);
+    if (_data.contactsLeft <= 0)
+    {
+      m_coverage_complete = false;
+      return;
+    }
+    Registration& first = m_objects[i];
+    DetectGroundContacts(first, _data);
     for (size_t j = i + 1; j < m_objects.size(); ++j)
     {
-      Registration& b = m_objects[j];
-      if (a.body->getInverseMass() == 0.0f &&
-          b.body->getInverseMass() == 0.0f) continue;
-      if (_data.contactsLeft <= 0) { m_coverage_complete = false; return; }
-      if (a.shape == Shape::kBox && b.shape == Shape::kBox)
-        cyclone::CollisionDetector::boxAndBox(*a.box, *b.box, &_data);
-      else if (a.shape == Shape::kBox)
-        cyclone::CollisionDetector::boxAndSphere(*a.box, *b.sphere, &_data);
-      else if (b.shape == Shape::kBox)
-        cyclone::CollisionDetector::boxAndSphere(*b.box, *a.sphere, &_data);
-      else
-        cyclone::CollisionDetector::sphereAndSphere(*a.sphere, *b.sphere,
-                                                     &_data);
+      if (_data.contactsLeft <= 0)
+      {
+        m_coverage_complete = false;
+        return;
+      }
+      DetectPairContacts(first, m_objects[j], _data);
     }
   }
 }
@@ -218,32 +269,77 @@ void PhysicsWorld::GenerateEvents()
 {
   std::vector<CollisionEvent> events;
   for (const ContactSnapshot& snapshot : m_snapshots)
+    ProcessSnapshot(snapshot, events);
+  m_dispatcher.Publish(events);
+}
+
+void PhysicsWorld::ProcessSnapshot(const ContactSnapshot& _snapshot,
+                                   std::vector<CollisionEvent>& _events)
+{
+  EntityId entity_a = _snapshot.entity_a;
+  EntityId entity_b = _snapshot.entity_b;
+  if (!entity_a.IsValid() && !entity_b.IsValid()) return;
+
+  if (entity_a.slot > entity_b.slot ||
+      (entity_a.slot == entity_b.slot &&
+       entity_a.generation > entity_b.generation))
+    std::swap(entity_a, entity_b);
+
+  const std::pair<int, int> key(entity_a.slot, entity_b.slot);
+  PairState& pair = m_pairs[key];
+  const bool same_entities =
+      pair.a.slot == entity_a.slot &&
+      pair.a.generation == entity_a.generation &&
+      pair.b.slot == entity_b.slot &&
+      pair.b.generation == entity_b.generation;
+  if (!same_entities)
   {
-    if (!snapshot.entity_a.IsValid() || !snapshot.entity_b.IsValid()) continue;
-    const int low = std::min(snapshot.entity_a.slot, snapshot.entity_b.slot);
-    const int high = std::max(snapshot.entity_a.slot, snapshot.entity_b.slot);
-    const std::pair<int, int> key{low, high};
-    PairState& state = m_pairs[key];
-    state.a = snapshot.entity_a;
-    state.b = snapshot.entity_b;
-    state.missing = 0;
-    if (!state.active && snapshot.closing_speed >= kEnterSpeed)
+    if (pair.active)
     {
-      state.active = true;
-      events.push_back({CollisionPhase::kEnter, state.a, state.b,
-                        snapshot.closing_speed});
+      CollisionEvent event;
+      event.phase = CollisionPhase::kExit;
+      event.entity_a = pair.a;
+      event.entity_b = pair.b;
+      _events.push_back(event);
     }
-    if (state.active && snapshot.closing_speed <= kQuietSpeed) ++state.quiet;
-    else state.quiet = 0;
-    if (state.active && state.quiet >= 3)
+    pair = PairState{};
+    pair.a = entity_a;
+    pair.b = entity_b;
+  }
+
+  pair.missing = 0;
+  if (_snapshot.closing_speed >= kEnterSpeed)
+  {
+    pair.quiet = 0;
+    if (!pair.active)
     {
-      state.active = false;
-      state.quiet = 0;
-      events.push_back({CollisionPhase::kExit, state.a, state.b,
-                        snapshot.closing_speed});
+      CollisionEvent event;
+      event.phase = CollisionPhase::kEnter;
+      event.entity_a = pair.a;
+      event.entity_b = pair.b;
+      event.impact_speed = _snapshot.closing_speed;
+      _events.push_back(event);
+      pair.active = true;
     }
   }
-  m_dispatcher.Publish(events);
+  else if (pair.active)
+  {
+    if (_snapshot.closing_speed <= kQuietSpeed)
+      ++pair.quiet;
+    else
+      pair.quiet = 0;
+
+    if (pair.quiet >= 2)
+    {
+      CollisionEvent event;
+      event.phase = CollisionPhase::kExit;
+      event.entity_a = pair.a;
+      event.entity_b = pair.b;
+      _events.push_back(event);
+      pair.active = false;
+      pair.quiet = 0;
+    }
+  }
 }
 
 void PhysicsWorld::Reset()

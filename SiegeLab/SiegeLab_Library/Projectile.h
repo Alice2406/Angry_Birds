@@ -15,7 +15,8 @@ namespace siegelablib
     Projectile();
     ~Projectile() override = default;
 
-    void Fire(const AimVec3& _start_pos, const AimVec3& _direction, float _speed);
+    void Fire(const AimVec3& _start_pos, const AimVec3& _direction,
+              float _speed);
     void Update(float _dt) override;
     void Draw() override = 0;
 

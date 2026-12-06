@@ -30,11 +30,11 @@ namespace siegelablib
     ::Vector2 mouse_delta = { 0.0f, 0.0f };
     float mouse_wheel = 0.0f;
 
-    // Camera-only keyboard axes; launcher arrows and W/S remain unchanged.
+   
     float camera_yaw_axis = 0.0f;
     float camera_pitch_axis = 0.0f;
 
-    // Level-selection keys (sampled as held state; Game handles press edges).
+    
     bool loadF1 = false;
     bool loadF2 = false;
     bool loadF3 = false;
@@ -56,8 +56,8 @@ namespace siegelablib
     const InputSnapshot& GetSnapshot() const;
 
     AimInputDelta ComputeAimDelta(float _dt) const;
-    void ApplyAimStep(float _dt, float& _angle_x, float& _angle_y, float& _speed,
-      Launcher& _launcher) const;
+    void ApplyAimStep(float _dt, float& _angle_x, float& _angle_y,
+      float& _speed, Launcher& _launcher) const;
 
     void OnKeyPressed(int _key, Launcher& _launcher);
     void OnAimInput(float _angle_x_deg, float _angle_y_deg, float _speed,

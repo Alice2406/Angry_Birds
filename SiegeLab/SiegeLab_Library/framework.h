@@ -1,3 +1,6 @@
-#pragma once
+#ifndef SIEGELAB_LIBRARY_FRAMEWORK_H_
+#define SIEGELAB_LIBRARY_FRAMEWORK_H_
 
-#define WIN32_LEAN_AND_MEAN             // Exclure les en-têtes Windows rarement utilisés
+#define WIN32_LEAN_AND_MEAN  
+
+#endif  

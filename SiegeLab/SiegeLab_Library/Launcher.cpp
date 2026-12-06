@@ -60,9 +60,11 @@ namespace siegelablib
   void Launcher::SetAim(float _angle_x_deg, float _angle_y_deg, float _speed)
   {
     m_angle_x_deg =
-      ClampFloat(_angle_x_deg, m_limits.min_angle_x_deg, m_limits.max_angle_x_deg);
+      ClampFloat(_angle_x_deg, m_limits.min_angle_x_deg,
+                 m_limits.max_angle_x_deg);
     m_angle_y_deg =
-      ClampFloat(_angle_y_deg, m_limits.min_angle_y_deg, m_limits.max_angle_y_deg);
+      ClampFloat(_angle_y_deg, m_limits.min_angle_y_deg,
+                 m_limits.max_angle_y_deg);
     m_speed = ClampFloat(_speed, m_limits.min_speed, m_limits.max_speed);
   }
 
@@ -122,7 +124,8 @@ namespace siegelablib
 
   ShotSettings Launcher::MakeShotSettings() const
   {
-    return MakeShotSettingsHelper(m_angle_x_deg, m_angle_y_deg, m_speed, m_kind);
+    return MakeShotSettingsHelper(m_angle_x_deg, m_angle_y_deg, m_speed,
+                                 m_kind);
   }
 
 }

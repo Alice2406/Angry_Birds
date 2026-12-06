@@ -1,8 +1,6 @@
 ﻿#ifndef SIEGELAB_LIBRARY_CAMERA_MANAGER_H_
 #define SIEGELAB_LIBRARY_CAMERA_MANAGER_H_
 
-#include <memory>
-
 #include <raylib.h>
 
 namespace siegelablib
@@ -22,13 +20,13 @@ namespace siegelablib
         CameraManager(CameraManager&&) noexcept;
         CameraManager& operator=(CameraManager&&) noexcept;
 
-        void SetActive(std::unique_ptr<ICameraController> _controller);
+        void SetActive(ICameraController* _controller);
         void Update(const InputSnapshot& _input, float _dt);
         Camera3D GetCamera() const;
         void Reset();
 
     private:
-        std::unique_ptr<ICameraController> m_active_controller;
+        ICameraController* m_active_controller = nullptr;
     };
 
 }

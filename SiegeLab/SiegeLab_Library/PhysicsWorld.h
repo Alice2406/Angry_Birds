@@ -61,6 +61,16 @@ class PhysicsWorld
   void Capture(const cyclone::Contact* _contacts, unsigned _count);
   void Detect(cyclone::CollisionData& _data);
   void GenerateEvents();
+  void IntegrateBodies(float _dt);
+  void AddJointContacts(cyclone::CollisionData& _data);
+  void ResolveContacts(cyclone::CollisionData& _data, float _dt);
+  void UpdateDerivedData();
+  void DetectGroundContacts(Registration& _item,
+                            cyclone::CollisionData& _data);
+  void DetectPairContacts(Registration& _first, Registration& _second,
+                          cyclone::CollisionData& _data);
+  void ProcessSnapshot(const ContactSnapshot& _snapshot,
+                       std::vector<CollisionEvent>& _events);
   EntityId FindId(const cyclone::RigidBody* _body) const;
   std::vector<Registration> m_objects;
   std::vector<cyclone::Joint*> m_joints;

@@ -2,6 +2,8 @@
 
 #include <raylib.h>
 
+#include <vector>
+
 #include "Block.h"
 #include "PillarBlock.h"
 #include "Projectile.h"
@@ -78,7 +80,7 @@ namespace siegelablib
       }
     };
 
-    // Fixed Cyclone body at the pivot; the beam's local pivot is jointed to it.
+    
     class SeesawPivot : public Block
     {
     public:
@@ -97,16 +99,69 @@ namespace siegelablib
     };
   }
 
-siegelablib::LevelBuilder::LevelBuilder(SceneObjects& _scene, DamageSystem& _damage,
-                                        PhysicsWorld& _world)
+siegelablib::LevelBuilder::LevelBuilder(
+    SceneObjects& _scene, DamageSystem& _damage, PhysicsWorld& _world)
     : m_scene(_scene), m_damage(_damage), m_world(_world)
   {
   }
 
-siegelablib::EntityId siegelablib::LevelBuilder::AddBlock(const cyclone::Vector3& _position,
-                                                          const cyclone::Vector3& _half_size, float _mass, float _threshold,
-                                                          bool _target, EntityId _required_source, bool _destructible,
-                                                          bool _render_cage)
+siegelablib::LevelBuilder::~LevelBuilder()
+  {
+    ReleaseConstraints();
+  }
+
+void siegelablib::LevelBuilder::ReleaseConstraints()
+  {
+    ReleaseSprings();
+    ReleaseJoints();
+  }
+
+void siegelablib::LevelBuilder::ReleaseSprings()
+  {
+    for (SpringRegistration& registration : m_springs)
+    {
+      m_world.UnregisterForceGenerator(*registration.body,
+        *registration.spring);
+      delete registration.spring;
+      registration.spring = nullptr;
+    }
+    m_springs.clear();
+  }
+
+void siegelablib::LevelBuilder::ReleaseJoints()
+  {
+    if (m_seesaw_joint != nullptr)
+    {
+      m_world.UnregisterJoint(*m_seesaw_joint);
+      delete m_seesaw_joint;
+      m_seesaw_joint = nullptr;
+    }
+    if (m_wrecking_ball_joint != nullptr)
+    {
+      m_world.UnregisterJoint(*m_wrecking_ball_joint);
+      delete m_wrecking_ball_joint;
+      m_wrecking_ball_joint = nullptr;
+    }
+  }
+
+void siegelablib::LevelBuilder::RegisterSpring(GameEntity* _body,
+    GameEntity* _anchor, float _spring_k, float _rest_length)
+  {
+    if (_body == nullptr || _anchor == nullptr)
+    {
+      return;
+    }
+    cyclone::Spring* spring = new cyclone::Spring(cyclone::Vector3(),
+      &_anchor->GetBody(), cyclone::Vector3(), _spring_k, _rest_length);
+    m_world.RegisterForceGenerator(_body->GetBody(), *spring);
+    m_springs.push_back({&_body->GetBody(), spring});
+  }
+
+  siegelablib::EntityId siegelablib::LevelBuilder::AddBlock(
+    const cyclone::Vector3& _position,
+    const cyclone::Vector3& _half_size, float _mass, float _threshold,
+    bool _target, EntityId _required_source, bool _destructible,
+    bool _render_cage)
   {
     GameEntity* created = _render_cage
       ? static_cast<GameEntity*>(new CageBlock(_position, _half_size, _mass))
@@ -131,108 +186,65 @@ siegelablib::EntityId siegelablib::LevelBuilder::AddBlock(const cyclone::Vector3
       8.0f, 1.5f, true, pillar, true, true);
   }
 
-  void siegelablib::LevelBuilder::BuildLevelTwo()
-  {
-    const EntityId pillar = m_scene.CreateEntity(
-      new PillarBlock(cyclone::Vector3(10.0f, 1.5f, 0.0f)));
-    const EntityId stacked = AddBlock({ 10.0f, 3.5f, 0.0f },
-      { 0.5f, 0.5f, 0.5f }, 2.0f, 0.0f, false, EntityId{}, false, false);
-    GameEntity* pillar_entity = m_scene.Get(pillar);
-    GameEntity* cube_entity = m_scene.Get(stacked);
-
-    // Fixed anchors are behind the structure, pulling non-destructible bodies left.
-    const cyclone::Vector3 anchor_pillar(9.0f, 1.5f, 0.0f);
-    const cyclone::Vector3 anchor_cube(9.0f, 3.5f, 0.0f);
-    EntityId anchor_a = m_scene.CreateEntity(new FixedAnchor(anchor_pillar));
-    EntityId anchor_b = m_scene.CreateEntity(new FixedAnchor(anchor_cube));
-    GameEntity* fixed_a = m_scene.Get(anchor_a);
-    GameEntity* fixed_b = m_scene.Get(anchor_b);
-    const float spring_k = 20.0f;
-    const float rest_length = 1.0f;
- 
-    if (pillar_entity && fixed_a)
-    {
-      SpringRegistration r{ &pillar_entity->GetBody(),
-        std::unique_ptr<cyclone::Spring>(new cyclone::Spring(cyclone::Vector3(),
-          &fixed_a->GetBody(), cyclone::Vector3(), spring_k, rest_length)) };
-      m_world.RegisterForceGenerator(*r.body, *r.spring);
-      m_springs.push_back(std::move(r));
-      
-      
-    }
-    if (cube_entity && fixed_b)
-    {
-      SpringRegistration r{ &cube_entity->GetBody(),
-        std::unique_ptr<cyclone::Spring>(new cyclone::Spring(cyclone::Vector3(),
-          &fixed_b->GetBody(), cyclone::Vector3(), spring_k, rest_length)) };
-      m_world.RegisterForceGenerator(*r.body, *r.spring);
-      m_springs.push_back(std::move(r));
-    }
-    AddBlock({ 17.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 0.65f },
-      8.0f, 1.5f, true, EntityId{}, true, true);
-
-  }
+void siegelablib::LevelBuilder::BuildLevelTwo()
+{
+  const EntityId pillar = m_scene.CreateEntity(
+    new PillarBlock(cyclone::Vector3(10.0f, 1.5f, 0.0f)));
+  const EntityId stacked = AddBlock({ 10.0f, 3.5f, 0.0f },
+    { 0.5f, 0.5f, 0.5f }, 2.0f, 0.0f, false, EntityId{}, false, false);
+  GameEntity* pillar_entity = m_scene.Get(pillar);
+  GameEntity* cube_entity = m_scene.Get(stacked);
+  const EntityId anchor_a = m_scene.CreateEntity(
+    new FixedAnchor(cyclone::Vector3(9.0f, 1.5f, 0.0f)));
+  const EntityId anchor_b = m_scene.CreateEntity(
+    new FixedAnchor(cyclone::Vector3(9.0f, 3.5f, 0.0f)));
+  const float spring_k = 20.0f;
+  RegisterSpring(pillar_entity, m_scene.Get(anchor_a), spring_k, 1.0f);
+  RegisterSpring(cube_entity, m_scene.Get(anchor_b), spring_k, 1.0f);
+  AddBlock({ 17.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 0.65f },
+    8.0f, 1.5f, true, EntityId{}, true, true);
+}
 
 void siegelablib::LevelBuilder::BuildLevelThree()
 {
- 
-  const cyclone::Vector3 anchorPosition(12.0f, 6.0f, 0.0f);
-  const EntityId anchorId =
-    m_scene.CreateEntity(new FixedAnchor(anchorPosition));
-  const cyclone::Vector3 ballPosition(12.5f, 2.5f, 0.0f);
-  const EntityId ballId = m_scene.CreateEntity(
-    new WreckingBall(ballPosition, 8.0f, 0.75f));
-
-  GameEntity* anchor = m_scene.Get(anchorId);
-  GameEntity* ball = m_scene.Get(ballId);
-
-  if (anchor != nullptr && ball != nullptr)
-  {
- 
-    constexpr float cableLength = 3.6f;
-
-    m_wrecking_ball_joint.reset(new cyclone::Joint());
-    m_wrecking_ball_joint->set(&anchor->GetBody(),cyclone::Vector3(),
-      &ball->GetBody(),
-      cyclone::Vector3(), 
-      cableLength);
-
-    m_world.RegisterJoint(*m_wrecking_ball_joint);
-  }
-
-  
-  m_scene.CreateEntity(
-    new PillarBlock(cyclone::Vector3(15.0f, 1.5f, 0.0f)));
-
-  AddBlock(
-    cyclone::Vector3(15.0f, 3.5f, 0.0f),
-    cyclone::Vector3(0.5f, 0.5f, 0.5f),
-    2.0f,
-    0.0f,
-    false,
-    EntityId{},
-    false,
-    false);
-
- 
-  AddBlock(
-    cyclone::Vector3(19.0f, 1.0f, 0.0f),
-    cyclone::Vector3(1.0f, 1.0f, 0.65f),
-    8.0f,
-    1.5f,
-    true,
-    EntityId{},
-    true,
-    true);
+  BuildWreckingBall();
+  BuildLevelThreeStructure();
 }
 
+void siegelablib::LevelBuilder::BuildWreckingBall()
+{
+  const EntityId anchor_id = m_scene.CreateEntity(
+    new FixedAnchor(cyclone::Vector3(12.0f, 6.0f, 0.0f)));
+  const EntityId ball_id = m_scene.CreateEntity(
+    new WreckingBall(cyclone::Vector3(12.5f, 2.5f, 0.0f), 8.0f, 0.75f));
+  GameEntity* anchor = m_scene.Get(anchor_id);
+  GameEntity* ball = m_scene.Get(ball_id);
+  if (anchor == nullptr || ball == nullptr)
+  {
+    return;
+  }
+  m_wrecking_ball_joint = new cyclone::Joint();
+  m_wrecking_ball_joint->set(&anchor->GetBody(), cyclone::Vector3(),
+    &ball->GetBody(), cyclone::Vector3(), 3.6f);
+  m_world.RegisterJoint(*m_wrecking_ball_joint);
+}
+
+void siegelablib::LevelBuilder::BuildLevelThreeStructure()
+{
+  m_scene.CreateEntity(
+    new PillarBlock(cyclone::Vector3(15.0f, 1.5f, 0.0f)));
+  AddBlock({ 15.0f, 3.5f, 0.0f }, { 0.5f, 0.5f, 0.5f },
+    2.0f, 0.0f, false, EntityId{}, false, false);
+  AddBlock({ 19.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 0.65f },
+    8.0f, 1.5f, true, EntityId{}, true, true);
+}
 
   int siegelablib::LevelBuilder::Build(int _level_index)
   {
+    ReleaseConstraints();
     m_scene.Clear();
     m_damage.Clear();
     m_targets.clear();
-    m_seesaw_joint.reset();
     switch (_level_index)
     {
     case 1: BuildLevelOne(); break;
