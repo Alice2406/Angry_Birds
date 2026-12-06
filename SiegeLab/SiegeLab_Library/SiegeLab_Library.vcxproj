@@ -70,6 +70,11 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <EnableClangTidyCodeAnalysis>true</EnableClangTidyCodeAnalysis>
+    <EnableMicrosoftCodeAnalysis>true</EnableMicrosoftCodeAnalysis>
+    <RunCodeAnalysis>false</RunCodeAnalysis>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -153,18 +158,81 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="AudioFeedback.h" />
+    <ClInclude Include="AudioTypes.h" />
+    <ClInclude Include="Block.h" />
+    <ClInclude Include="CageBlock.h" />
+    <ClInclude Include="CameraManager.h" />
+    <ClInclude Include="CollisionEvent.h" />
+    <ClInclude Include="CollisionEventDispatcher.h" />
+    <ClInclude Include="ContactSnapshot.h" />
+    <ClInclude Include="CubeBlock.h" />
+    <ClInclude Include="DamageSystem.h" />
+    <ClInclude Include="EntityId.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="Game.h" />
+    <ClInclude Include="GameEntity.h" />
+    <ClInclude Include="GameOverState.h" />
+    <ClInclude Include="GameStateMachine.h" />
+    <ClInclude Include="GhostBody.h" />
+    <ClInclude Include="HeavyProjectile.h" />
+    <ClInclude Include="ICameraController.h" />
+    <ClInclude Include="IGameState.h" />
+    <ClInclude Include="InputController.h" />
+    <ClInclude Include="Launcher.h" />
+    <ClInclude Include="LevelBuilder.h" />
+    <ClInclude Include="ObjectPool.h" />
+    <ClInclude Include="OrbitCamera.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="PhysicsRegistration.h" />
+    <ClInclude Include="PhysicsWorld.h" />
+    <ClInclude Include="PlayingState.h" />
+    <ClInclude Include="Projectile.h" />
+    <ClInclude Include="PillarBlock.h" />
+    <ClInclude Include="SceneId.h" />
+    <ClInclude Include="SceneObjects.h" />
+    <ClInclude Include="ShotSettings.h" />
+    <ClInclude Include="SoundBank.h" />
+    <ClInclude Include="StandardProjectile.h" />
+    <ClInclude Include="StartState.h" />
+    <ClInclude Include="TrajectoryPredictor.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AudioFeedback.cpp" />
+    <ClCompile Include="Block.cpp" />
+    <ClCompile Include="CageBlock.cpp" />
+    <ClCompile Include="CameraManager.cpp" />
+    <ClCompile Include="CollisionEventDispatcher.cpp" />
+    <ClCompile Include="CubeBlock.cpp" />
+    <ClCompile Include="DamageSystem.cpp" />
     <ClCompile Include="Game.cpp" />
+    <ClCompile Include="GameEntity.cpp" />
+    <ClCompile Include="GameOverState.cpp" />
+    <ClCompile Include="GameStateMachine.cpp" />
+    <ClCompile Include="GhostBody.cpp" />
+    <ClCompile Include="HeavyProjectile.cpp" />
+    <ClCompile Include="ICameraController.cpp" />
+    <ClCompile Include="InputController.cpp" />
+    <ClCompile Include="Launcher.cpp" />
+    <ClCompile Include="LevelBuilder.cpp" />
+    <ClCompile Include="OrbitCamera.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="PhysicsRegistration.cpp" />
+    <ClCompile Include="PhysicsWorld.cpp" />
+    <ClCompile Include="PillarBlock.cpp" />
+    <ClCompile Include="PlayingState.cpp" />
+    <ClCompile Include="Projectile.cpp" />
+    <ClCompile Include="SceneId.cpp" />
+    <ClCompile Include="SceneObjects.cpp" />
+    <ClCompile Include="SoundBank.cpp" />
+    <ClCompile Include="StandardProjectile.cpp" />
+    <ClCompile Include="StartState.cpp" />
+    <ClCompile Include="TrajectoryPredictor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Cyclone\Cyclone.vcxproj">

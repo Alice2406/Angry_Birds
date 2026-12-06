@@ -30,6 +30,20 @@ void ForceRegistry::add(RigidBody *body, ForceGenerator *fg)
     registration.fg = fg;
     registrations.push_back(registration);
 }
+void ForceRegistry::remove(RigidBody *body, ForceGenerator *fg)
+{
+    for (Registry::iterator i = registrations.begin();
+         i != registrations.end(); )
+    {
+        if (i->body == body && i->fg == fg) i = registrations.erase(i);
+        else ++i;
+    }
+}
+
+void ForceRegistry::clear()
+{
+    registrations.clear();
+}
 
 Buoyancy::Buoyancy(const Vector3 &cOfB, real maxDepth, real volume,
                    real waterHeight, real liquidDensity /* = 1000.0f */)

@@ -35,6 +35,11 @@ namespace cyclone {
      * documentation.
      */
     class ContactResolver;
+    class Contact;
+
+    /** Receives contacts after their internal velocity data has been prepared. */
+    typedef void (*ContactObserver)(const Contact *contacts,
+                                    unsigned numContacts, void *userData);
 
     /**
      * A contact represents two bodies in contact. Resolving a
@@ -106,6 +111,9 @@ namespace cyclone {
          */
         void setBodyData(RigidBody* one, RigidBody *two,
                          real friction, real restitution);
+
+        /** Returns the prepared closing speed along the contact normal. */
+        real getClosingSpeed() const;
 
     protected:
 
@@ -318,6 +326,9 @@ namespace cyclone {
          */
         bool validSettings;
 
+        ContactObserver observer;
+        void *observerUserData;
+
     public:
         /**
          * Creates a new contact resolver with the given number of iterations
@@ -363,6 +374,9 @@ namespace cyclone {
          */
         void setEpsilon(real velocityEpsilon,
                         real positionEpsilon);
+
+        /** Sets the observer called after contacts are prepared. */
+        void setObserver(ContactObserver observer, void *userData);
 
         /**
          * Resolves a set of contacts for both penetration and velocity.
