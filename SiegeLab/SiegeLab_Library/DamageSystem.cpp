@@ -1,5 +1,7 @@
 ﻿#include "DamageSystem.h"
 
+#include <algorithm>
+
 namespace siegelablib
 {
   namespace
@@ -18,10 +20,39 @@ namespace siegelablib
 
   }
 
-  void DamageSystem::RegisterDestructible(EntityId _id, cyclone::RigidBody* _body,
-    cyclone::real _threshold)
+  void DamageSystem::RegisterDestructible(EntityId _id,
+    cyclone::RigidBody* _body, cyclone::real _threshold,
+    EntityId _required_source)
   {
-    m_entries.push_back(Entry{ _id, _body, _threshold, 0.0f });
+    m_entries.push_back(Entry{ _id, _body, _threshold, 0.0f,
+      _required_source });
+  }
+
+  void DamageSystem::OnCollision(const CollisionEvent& _event)
+  {
+    if (_event.phase != CollisionPhase::kEnter) return;
+    for (Entry& entry : m_entries)
+    {
+      const bool is_a = entry.id.slot == _event.entity_a.slot &&
+        entry.id.generation == _event.entity_a.generation;
+      const bool is_b = entry.id.slot == _event.entity_b.slot &&
+        entry.id.generation == _event.entity_b.generation;
+      const EntityId other = is_a ? _event.entity_b : _event.entity_a;
+      const bool source_matches = !entry.required_source.IsValid() ||
+        (other.slot == entry.required_source.slot &&
+         other.generation == entry.required_source.generation);
+      if ((is_a || is_b) && source_matches &&
+          _event.impact_speed > entry.max_impact)
+        entry.max_impact = _event.impact_speed;
+    }
+  }
+
+  void DamageSystem::UnregisterDestructible(EntityId _id)
+  {
+    m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(),
+      [_id](const Entry& _entry)
+      { return _entry.id.slot == _id.slot &&
+               _entry.id.generation == _id.generation; }), m_entries.end());
   }
 
   void DamageSystem::RecordImpacts(const cyclone::CollisionData& _data)

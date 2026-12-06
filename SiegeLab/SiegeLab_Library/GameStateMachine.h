@@ -16,6 +16,11 @@ namespace siegelablib
   struct GameStateContext
   {
     bool cage_destroyed = false;
+    int level_index = 1;
+    int level_count = 3;
+    int targets_left = 0;
+    int score = 0;
+    bool next_level_requested = false;
     bool out_of_ammo = false;
     bool bodies_settled = false;
     float settle_timer = 0.0f;

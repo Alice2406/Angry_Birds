@@ -1,0 +1,4 @@
+#ifndef SIEGELAB_LIBRARY_COLLISION_EVENT_H_
+#define SIEGELAB_LIBRARY_COLLISION_EVENT_H_
+#include "AudioTypes.h"
+#endif
